@@ -19,3 +19,8 @@ val WarmSurfaceDark = Color(0xFF1A1110)
 val WarmSurfaceContainerDark = Color(0xFF271D1B)
 val WarmOnSurfaceDark = Color(0xFFF1DFDB)
 val WarmOnSurfaceVariantDark = Color(0xFFD8C2BD)
+
+// Timer fazlarının iki temada da okunan orta ton renkleri
+val FocusColor = Tomato
+val ShortBreakColor = Color(0xFF3FA66B)
+val LongBreakColor = Color(0xFF4A7FD6)
