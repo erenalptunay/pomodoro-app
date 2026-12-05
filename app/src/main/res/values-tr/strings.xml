@@ -1,0 +1,6 @@
+<resources>
+    <string name="nav_timer">Zamanlayıcı</string>
+    <string name="nav_tasks">Görevler</string>
+    <string name="nav_stats">İstatistik</string>
+    <string name="nav_settings">Ayarlar</string>
+</resources>
