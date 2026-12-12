@@ -34,7 +34,7 @@ class TasksViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun update(id: Long, title: String, estimate: Int, labelId: Long?) {
-        sounds.play(Sfx.SELECT)
+        sounds.play(Sfx.ADD)
         repo.updateTask(id, title, estimate, labelId)
     }
 
@@ -44,7 +44,7 @@ class TasksViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun restore(id: Long) {
-        sounds.play(Sfx.ADD)
+        sounds.play(Sfx.SWITCH)
         repo.setDone(id, false)
     }
 

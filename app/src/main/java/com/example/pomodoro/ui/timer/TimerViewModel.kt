@@ -83,7 +83,7 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
             }
             !current.inSession && !_armed.value && settings.value.knifeAnimation -> {
                 sounds.play(Sfx.START)
-                sounds.play(Sfx.CUT)
+                sounds.play(Sfx.CUT, delayMillis = 120)
                 startWithCut()
             }
             else -> {
