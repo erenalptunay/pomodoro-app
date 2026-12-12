@@ -85,6 +85,22 @@ fun TimerScreen(
     val armed by viewModel.armed.collectAsStateWithLifecycle()
     val cutToken by viewModel.cutToken.collectAsStateWithLifecycle()
 
+    var showDurations by rememberSaveable { mutableStateOf(false) }
+    if (showDurations) {
+        TimerSettingsSheet(
+            settings = settings,
+            inSession = state.inSession,
+            onFocus = viewModel::setFocus,
+            onShort = viewModel::setShort,
+            onLong = viewModel::setLong,
+            onInterval = viewModel::setInterval,
+            onAutoStart = viewModel::setAutoStart,
+            onStepSounds = viewModel::setStepSounds,
+            onResetDefaults = viewModel::resetDurations,
+            onDismiss = { showDurations = false },
+        )
+    }
+
     // Her yeni başlangıçta bıçak ve kapak animasyonu 1 saniyede oynar
     val cutAnim = remember { Animatable(1f) }
     LaunchedEffect(cutToken) {
@@ -105,6 +121,9 @@ fun TimerScreen(
         onSelectPhase = viewModel::onSelectPhase,
         onOpenTasks = onOpenTasks,
         modifier = modifier,
+        soundOn = settings.soundOn,
+        onToggleSound = viewModel::toggleSound,
+        onOpenDurations = { showDurations = true },
         hero = { TomatoHero(state, it, cut = state.inSession || armed, cutAnim = { cutAnim.value }) },
     )
 }
@@ -126,6 +145,9 @@ fun TimerContent(
     onSelectPhase: (Phase) -> Unit,
     onOpenTasks: () -> Unit,
     modifier: Modifier = Modifier,
+    soundOn: Boolean = true,
+    onToggleSound: () -> Unit = {},
+    onOpenDurations: () -> Unit = {},
     hero: @Composable (Modifier) -> Unit = { TomatoHero(state, it) },
 ) {
     val phaseColor by animateColorAsState(state.phase.color(), label = "phaseColor")
@@ -161,6 +183,9 @@ fun TimerContent(
             onReset = onResetClick,
             onStartPause = onStartPause,
             onSkip = onSkipClick,
+            soundOn = soundOn,
+            onToggleSound = onToggleSound,
+            onOpenDurations = onOpenDurations,
         )
     }
     val taskCard: @Composable () -> Unit = {
@@ -307,6 +332,9 @@ private fun ControlDock(
     onReset: () -> Unit,
     onStartPause: () -> Unit,
     onSkip: () -> Unit,
+    soundOn: Boolean,
+    onToggleSound: () -> Unit,
+    onOpenDurations: () -> Unit,
 ) {
     Surface(
         modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth(),
@@ -327,8 +355,43 @@ private fun ControlDock(
                 onStartPause = onStartPause,
                 onSkip = onSkip,
             )
+            // Ne yaptıkları yazılı seçenek düğmeleri, telefonda üstüne gelme olmadığı için
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OptionButton(
+                    text = stringResource(if (soundOn) R.string.sound_on else R.string.sound_off),
+                    selected = !soundOn,
+                    onClick = onToggleSound,
+                    modifier = Modifier.weight(1f),
+                )
+                OptionButton(
+                    text = stringResource(R.string.durations),
+                    selected = false,
+                    onClick = onOpenDurations,
+                    modifier = Modifier.weight(1f),
+                )
+            }
         }
     }
+}
+
+// Paneldeki eşit genişlikte yazılı düğme
+@Composable
+private fun OptionButton(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    Text(
+        text = text,
+        textAlign = TextAlign.Center,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        style = MaterialTheme.typography.labelLarge,
+        fontWeight = FontWeight.SemiBold,
+        color = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant,
+        modifier = modifier
+            .clip(CircleShape)
+            .background(if (selected) colors.primaryContainer else colors.surfaceContainerHigh)
+            .clickable(onClick = onClick)
+            .padding(vertical = 10.dp, horizontal = 6.dp),
+    )
 }
 
 // Odak kısa mola ve uzun mola eşit genişlikte üç seçenek

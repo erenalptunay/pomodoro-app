@@ -101,6 +101,21 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
         timer.skip()
     }
 
+    // Sayaç ayarları panelinden gelen değişiklikler kalıcı kaydedilir
+    private val store = app.settingsRepository
+    fun setFocus(v: Int) = save { store.setFocusMinutes(v) }
+    fun setShort(v: Int) = save { store.setShortBreakMinutes(v) }
+    fun setLong(v: Int) = save { store.setLongBreakMinutes(v) }
+    fun setInterval(v: Int) = save { store.setLongBreakInterval(v) }
+    fun setAutoStart(v: Boolean) = save { store.setAutoStartNext(v) }
+    fun setStepSounds(v: Boolean) = save { store.setStepSounds(v) }
+    fun toggleSound() = save { store.setSoundOn(!settings.value.soundOn) }
+    fun resetDurations() = save { store.resetDurations() }
+
+    private fun save(block: suspend () -> Unit) {
+        viewModelScope.launch { block() }
+    }
+
     fun onSelectPhase(phase: Phase) {
         clearCut()
         timer.selectPhase(phase)

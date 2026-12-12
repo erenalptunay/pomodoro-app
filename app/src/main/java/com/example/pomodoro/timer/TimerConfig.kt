@@ -6,6 +6,10 @@ data class TimerConfig(
     val shortBreakMinutes: Int = 5,
     val longBreakMinutes: Int = 15,
     val longBreakInterval: Int = 4,
+    // Deneme için her dakika bir saniyede geçer
+    val fastMode: Boolean = false,
+    // Bir faz bitince sıradaki faz kendiliğinden başlar
+    val autoStartNext: Boolean = false,
 ) {
     // Verilen fazın süresini milisaniye olarak döner
     fun durationOf(phase: Phase): Long {
@@ -14,6 +18,6 @@ data class TimerConfig(
             Phase.SHORT_BREAK -> shortBreakMinutes
             Phase.LONG_BREAK -> longBreakMinutes
         }
-        return minutes * 60_000L
+        return minutes * if (fastMode) 1_000L else 60_000L
     }
 }

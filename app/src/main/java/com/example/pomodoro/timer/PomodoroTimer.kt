@@ -80,7 +80,8 @@ class PomodoroTimer(
             if (remaining <= 0) {
                 val finished = _state.value
                 moveToNextPhase(focusCompleted = true)
-                onFinished(finished.phase, (finished.totalMillis / 60_000L).toInt())
+                onFinished(finished.phase, (finished.totalMillis / if (config.fastMode) 1_000L else 60_000L).toInt())
+                if (config.autoStartNext) start()
                 return
             }
             _state.update { it.copy(remainingMillis = remaining) }

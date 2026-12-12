@@ -41,4 +41,17 @@
     <string name="round_of">Round %1$d/%2$d</string>
     <string name="percent_format">%1$d%%</string>
     <string name="tomato_progress">Tomato, %1$d percent done</string>
+    <string name="timer_settings">Timer settings</string>
+    <string name="step_sounds">Timer button sound</string>
+    <string name="long_break_interval">Long break every (focus)</string>
+    <string name="auto_start">Start the next phase automatically</string>
+    <string name="auto_start_hint">When a phase ends the next one starts without a tap</string>
+    <string name="duration_note_title">The current session is not affected.</string>
+    <string name="duration_note">New durations apply when you tap Reset or when the round ends.</string>
+    <string name="fast_mode_on">Fast mode is on.</string>
+    <string name="fast_mode_note">Every minute passes in 1 second, so 90 minutes reads 01:30. Turn it off in Settings.</string>
+    <string name="reset_defaults">Back to defaults</string>
+    <string name="sound_on">Sound on</string>
+    <string name="sound_off">Muted</string>
+    <string name="durations">Durations</string>
 </resources>

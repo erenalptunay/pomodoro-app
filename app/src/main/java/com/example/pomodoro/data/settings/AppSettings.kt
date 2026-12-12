@@ -30,6 +30,8 @@ data class AppSettings(
         shortBreakMinutes = shortBreakMinutes,
         longBreakMinutes = longBreakMinutes,
         longBreakInterval = longBreakInterval,
+        fastMode = fastMode,
+        autoStartNext = autoStartNext,
     )
 
     companion object {

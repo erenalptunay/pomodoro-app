@@ -41,4 +41,17 @@
     <string name="round_of">Tur %1$d/%2$d</string>
     <string name="percent_format">%%%1$d</string>
     <string name="tomato_progress">Domates, yüzde %1$d tamamlandı</string>
+    <string name="timer_settings">Sayaç ayarları</string>
+    <string name="step_sounds">Sayaç düğme sesi</string>
+    <string name="long_break_interval">Uzun mola aralığı (odak)</string>
+    <string name="auto_start">Sıradaki fazı otomatik başlat</string>
+    <string name="auto_start_hint">Bir faz bitince sıradaki dokunmadan başlar</string>
+    <string name="duration_note_title">Şu anki oturum etkilenmez.</string>
+    <string name="duration_note">Yeni süreler, Sıfırla düğmesine bastığında ya da tur bittiğinde geçerli olur.</string>
+    <string name="fast_mode_on">Hızlı mod açık.</string>
+    <string name="fast_mode_note">Her dakika 1 saniyede geçer, 90 dakika sayaçta 01:30 görünür. Ayarlar ekranından kapatabilirsin.</string>
+    <string name="reset_defaults">Varsayılana dön</string>
+    <string name="sound_on">Ses açık</string>
+    <string name="sound_off">Sessiz</string>
+    <string name="durations">Süreler</string>
 </resources>
