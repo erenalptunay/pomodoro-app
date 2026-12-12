@@ -117,7 +117,7 @@ class PomodoroTimer(
         )
     }
 
-    private companion object {
+    companion object {
         const val TICK_MILLIS = 200L
     }
 }

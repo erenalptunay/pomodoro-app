@@ -1,5 +1,7 @@
 package com.example.pomodoro.ui.timer
 
+import com.example.pomodoro.timer.PomodoroTimer
+import com.example.pomodoro.timer.TimerStatus
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.runtime.compositionLocalOf
@@ -8,6 +10,11 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -101,7 +108,8 @@ private fun polar(r: Float, deg: Float): Offset {
 private fun Path.cubic(a: Offset, b: Offset, d: Offset) = cubicTo(a.x, a.y, b.x, b.y, d.x, d.y)
 private fun Path.quad(a: Offset, b: Offset) = quadraticTo(a.x, a.y, b.x, b.y)
 
-private class Seed(val x: Float, val y: Float, val tilt: Float, val scale: Float, val angle: Float)
+// dx ve spin çekirdek düşerken ne kadar yana kayacağını ve döneceğini belirler
+private class Seed(val x: Float, val y: Float, val tilt: Float, val scale: Float, val angle: Float, val dx: Float, val spin: Float)
 
 private class Locule(val angle: Float, val sx: Float, val sy: Float)
 
@@ -199,7 +207,7 @@ private class TomatoShapes {
                 val scale = .7f + rand() * .3f
                 var ang = Math.toDegrees(kotlin.math.atan2((y - C).toDouble(), (x - C).toDouble())).toFloat() + 90
                 if (ang < 0) ang += 360
-                seeds += Seed(x, y, tilt, scale, ang)
+                seeds += Seed(x, y, tilt, scale, ang, (rand() - .5f) * 45f, (rand() - .5f) * 360f)
             }
         }
     }
@@ -231,6 +239,21 @@ fun TomatoHero(
     val percentText = stringResource(R.string.percent_format, percent)
     val description = stringResource(R.string.tomato_progress, percent)
     val capTarget = LocalCapTarget.current
+    // Süre bir çekirdeği geçince çekirdek sallanıp düşer, bunun için kesik yüz açıkken her kare çizilir
+    val fall = remember(state.phase) { SeedFall(shapes.seeds.size) }
+    var frameNanos by remember { mutableLongStateOf(0L) }
+    val smooth = remember { SmoothProgress() }
+    // Sadece sayaç çalışırken her kare çizilir, durunca düşmekte olan çekirdekler bitene kadar sürer sonra çizim durur
+    val running = state.status == TimerStatus.RUNNING
+    LaunchedEffect(cut, running) {
+        if (!cut) return@LaunchedEffect
+        if (running) {
+            while (true) withFrameNanos { frameNanos = it }
+        } else {
+            val stopAt = withFrameNanos { frameNanos = it; it } + SeedFall.FALL_NANOS
+            while (frameNanos < stopAt) withFrameNanos { frameNanos = it }
+        }
+    }
 
     Canvas(modifier.semantics { contentDescription = description }) {
         val s = size.minDimension / VIEW
@@ -253,8 +276,10 @@ fun TomatoHero(
                 }
                 clock < KNIFE_SECONDS -> drawKnifeCut(shapes, palette, clock / .55f * 1000f)
                 else -> {
-                    drawCutFace(shapes, palette, if (clock < CUT_DONE) 0f else state.progress)
-                    if (clock >= CUT_DONE) drawProgressRing(state.progress, ring)
+                    val progress = if (clock < CUT_DONE) 0f else smooth.at(state, frameNanos)
+                    fall.update(shapes.seeds, 360f * progress, frameNanos)
+                    drawCutFace(shapes, palette, progress) { fall.fraction(it, frameNanos) }
+                    if (clock >= CUT_DONE) drawProgressRing(progress, ring)
                     if (clock < KNIFE_SECONDS + JUICE_SECONDS) drawJuice(juice, palette, clock - KNIFE_SECONDS)
                 }
             }
@@ -305,7 +330,7 @@ private fun DrawScope.drawWhole(shapes: TomatoShapes, p: TomatoPalette) {
     drawCircle(Color(0xFF8CC05A), radius = 4f, center = Offset(C - 2, C - 2))
 }
 
-private fun DrawScope.drawCutFace(shapes: TomatoShapes, p: TomatoPalette, progress: Float) {
+private fun DrawScope.drawCutFace(shapes: TomatoShapes, p: TomatoPalette, progress: Float, seedFall: (Int) -> Float = { -1f }) {
     val center = Offset(C, C)
     drawCircle(Color(0xFF3A0A02).copy(alpha = .25f), radius = 152f, center = center + Offset(0f, 3f))
     drawCircle(Brush.radialGradient(.9f to p.skin[0], 1f to p.skin[1], center = center, radius = 150f), 150f, center)
@@ -359,20 +384,26 @@ private fun DrawScope.drawCutFace(shapes: TomatoShapes, p: TomatoPalette, progre
         topLeft = Offset(C - 122, C - 122), size = Size(244f, 244f), style = Stroke(5f, cap = StrokeCap.Round),
     )
 
-    // Geçen dilimdeki çekirdekler düşmüş sayılır ve çizilmez
+    // Geçen dilimdeki çekirdekler önce sallanır, sonra dönerek aşağı düşüp kaybolur
     val seedBrush = Brush.radialGradient(
-        0f to Color(0xFFFFF1C4), .55f to Color(0xFFE8BE55), 1f to Color(0xFFB8862A),
-        center = Offset(-1f, -2f), radius = 8f,
+        0f to Color(0xFFFFF1C2), .6f to Color(0xFFEBC457), 1f to Color(0xFFA5741B),
+        center = Offset(-.9f, -1.7f), radius = 7f,
     )
-    shapes.seeds.forEach { seed ->
-        if (seed.angle < sweep) return@forEach
-        withTransform({
-            translate(seed.x, seed.y)
-            rotate(seed.tilt, pivot = Offset.Zero)
-            scale(seed.scale, seed.scale, pivot = Offset.Zero)
-        }) {
-            drawPath(shapes.seed, seedBrush)
-            drawPath(shapes.seed, Color(0xFF7A5512), style = Stroke(.9f))
+    shapes.seeds.forEachIndexed { i, seed ->
+        val t = seedFall(i)
+        if (t >= 1f) return@forEachIndexed
+        val m = seedMotion(seed, t)
+        withLayerAlpha(m.alpha) {
+            withTransform({
+                translate(seed.x + m.x, seed.y + m.y)
+                rotate(seed.tilt + m.rot, pivot = Offset.Zero)
+                scale(seed.scale, seed.scale, pivot = Offset.Zero)
+            }) {
+                drawOval(Color.White.copy(alpha = .14f), topLeft = Offset(-7.4f, -9.8f), size = Size(14.8f, 19.6f))
+                drawPath(shapes.seed, seedBrush)
+                drawPath(shapes.seed, Color(0xFF6E4A10), style = Stroke(.9f))
+                drawPath(seedShine, Color.White.copy(alpha = .8f), style = Stroke(.8f))
+            }
         }
     }
 
@@ -660,5 +691,73 @@ private fun DrawScope.drawJuice(drops: List<JuiceDrop>, p: TomatoPalette, second
             translate(d.x + mx, d.y + my)
             scale(d.scale * sx, d.scale * sy, pivot = Offset.Zero)
         }) { drawPath(dropShape, p.gel[1].copy(alpha = alpha.coerceIn(0f, 1f))) }
+    }
+}
+
+// Çekirdeğin üstündeki küçük parlama
+private val seedShine = Path().apply {
+    moveTo(-1.6f, -4f)
+    cubicTo(-.5f, -5f, .9f, -4.8f, 1.4f, -3.6f)
+}
+
+// Sayaç kalan süreyi 0,2 saniyede bir verir, halka ve dilim aradaki karelerde de ilerlesin diye süre tahmin edilir
+private class SmoothProgress {
+    private var lastRemaining = -1L
+    private var receivedAt = 0L
+
+    fun at(state: TimerState, now: Long): Float {
+        if (state.remainingMillis != lastRemaining) {
+            lastRemaining = state.remainingMillis
+            receivedAt = now
+        }
+        if (state.status != TimerStatus.RUNNING || state.totalMillis <= 0 || now <= 0) return state.progress
+        val passed = ((now - receivedAt) / 1_000_000L).coerceIn(0L, PomodoroTimer.TICK_MILLIS)
+        val shown = (state.remainingMillis - passed).coerceAtLeast(0L)
+        return (1f - shown.toFloat() / state.totalMillis).coerceIn(0f, 1f)
+    }
+}
+
+// Hangi çekirdeğin ne zaman düşmeye başladığını tutar
+private class SeedFall(count: Int) {
+    private val start = LongArray(count) { NOT_GONE }
+    private var primed = false
+    private var lastSweep = 0f
+
+    // Ekran açıldığında zaten geçilmiş çekirdekler animasyonsuz gitmiş sayılır, süre sıfırlanınca hepsi geri gelir
+    fun update(seeds: List<Seed>, sweep: Float, now: Long) {
+        if (sweep < lastSweep - 1f) start.fill(NOT_GONE)
+        seeds.forEachIndexed { i, s ->
+            if (s.angle < sweep && start[i] == NOT_GONE) start[i] = if (primed && now > 0) now else LONG_AGO
+        }
+        primed = true
+        lastSweep = sweep
+    }
+
+    // -1 düşmedi, 0 ile 1 arası düşüyor, 1 ve üstü gitti
+    fun fraction(i: Int, now: Long): Float = when (val s = start[i]) {
+        NOT_GONE -> -1f
+        LONG_AGO -> 1f
+        else -> ((now - s) / FALL_NANOS.toFloat()).coerceAtLeast(0f)
+    }
+
+    companion object {
+        const val NOT_GONE = -1L
+        const val LONG_AGO = -2L
+        const val FALL_NANOS = 1_150_000_000L
+    }
+}
+
+private class SeedMotion(val x: Float, val y: Float, val rot: Float, val alpha: Float)
+
+private val SeedEasing = CubicBezierEasing(.5f, 0f, .85f, .55f)
+
+// HTML ile aynı: önce sola sonra sağa sallanır, biraz kalkar, sonra yana kayıp dönerek düşer ve silinir
+private fun seedMotion(seed: Seed, t: Float): SeedMotion {
+    if (t < 0f) return SeedMotion(0f, 0f, 0f, 1f)
+    val seg = { a: Float, b: Float -> SeedEasing.transform(((t - a) / (b - a)).coerceIn(0f, 1f)) }
+    return when {
+        t < .14f -> SeedMotion(0f, 0f, -18f * seg(0f, .14f), 1f)
+        t < .28f -> seg(.14f, .28f).let { k -> SeedMotion(0f, -3.4f * k, -18f + 32f * k, 1f) }
+        else -> seg(.28f, 1f).let { k -> SeedMotion(seed.dx * k, -3.4f + 193.4f * k, 14f + (seed.spin - 14f) * k, 1f - k) }
     }
 }
