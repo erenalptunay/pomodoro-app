@@ -2,6 +2,11 @@ package com.example.pomodoro.ui.timer
 
 import androidx.annotation.StringRes
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -76,8 +81,22 @@ fun TimerScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val activeTask by viewModel.activeTask.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val starting by viewModel.starting.collectAsStateWithLifecycle()
+    val armed by viewModel.armed.collectAsStateWithLifecycle()
+    val cutToken by viewModel.cutToken.collectAsStateWithLifecycle()
+
+    // Her yeni başlangıçta bıçak ve kapak animasyonu 1 saniyede oynar
+    val cutAnim = remember { Animatable(1f) }
+    LaunchedEffect(cutToken) {
+        if (cutToken > 0) {
+            cutAnim.snapTo(0f)
+            cutAnim.animateTo(1f, tween(durationMillis = CUT_MILLIS.toInt(), easing = LinearEasing))
+        }
+    }
     TimerContent(
         state = state,
+        starting = starting,
+        armed = armed,
         activeTask = activeTask,
         bigTimer = settings.bigTimer,
         onStartPause = viewModel::onStartPause,
@@ -86,6 +105,7 @@ fun TimerScreen(
         onSelectPhase = viewModel::onSelectPhase,
         onOpenTasks = onOpenTasks,
         modifier = modifier,
+        hero = { TomatoHero(state, it, cut = state.inSession || armed, cutAnim = { cutAnim.value }) },
     )
 }
 
@@ -96,6 +116,8 @@ private enum class PendingAction { RESET, SKIP }
 @Composable
 fun TimerContent(
     state: TimerState,
+    starting: Boolean = false,
+    armed: Boolean = false,
     activeTask: Task?,
     bigTimer: Boolean,
     onStartPause: () -> Unit,
@@ -118,7 +140,12 @@ fun TimerContent(
             else -> pendingPhase = phase
         }
     }
-    val onResetClick = { if (state.inSession) pendingAction = PendingAction.RESET }
+    val onResetClick = {
+        when {
+            state.inSession -> pendingAction = PendingAction.RESET
+            armed -> onReset()
+        }
+    }
     val onSkipClick = { if (state.inSession) pendingAction = PendingAction.SKIP else onSkip() }
 
     val timeBlock: @Composable () -> Unit = {
@@ -127,6 +154,8 @@ fun TimerContent(
     val dock: @Composable () -> Unit = {
         ControlDock(
             state = state,
+            starting = starting,
+            armed = armed,
             color = phaseColor,
             onPhaseClick = onPhaseClick,
             onReset = onResetClick,
@@ -271,6 +300,8 @@ private fun TimeText(state: TimerState, color: Color, big: Boolean) {
 @Composable
 private fun ControlDock(
     state: TimerState,
+    starting: Boolean,
+    armed: Boolean,
     color: Color,
     onPhaseClick: (Phase) -> Unit,
     onReset: () -> Unit,
@@ -289,8 +320,8 @@ private fun ControlDock(
         ) {
             PhaseSelector(selected = state.phase, onSelect = onPhaseClick)
             TimerControls(
-                isRunning = state.status == TimerStatus.RUNNING,
-                canReset = state.inSession,
+                isRunning = state.status == TimerStatus.RUNNING || starting,
+                canReset = state.inSession || armed,
                 color = color,
                 onReset = onReset,
                 onStartPause = onStartPause,

@@ -9,8 +9,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -200,7 +203,12 @@ private class TomatoShapes {
 
 // Kesilmemiş domates ya da kesik yüzü ilerleme halkası ve yüzde ile birlikte çizer
 @Composable
-fun TomatoHero(state: TimerState, modifier: Modifier = Modifier, cut: Boolean = state.inSession) {
+fun TomatoHero(
+    state: TimerState,
+    modifier: Modifier = Modifier,
+    cut: Boolean = state.inSession,
+    cutAnim: () -> Float = { 1f },
+) {
     val shapes = remember { TomatoShapes() }
     val measurer = rememberTextMeasurer()
     val palette = state.phase.tomatoPalette()
@@ -217,11 +225,20 @@ fun TomatoHero(state: TimerState, modifier: Modifier = Modifier, cut: Boolean = 
             translate(left, top)
             scale(s, s, pivot = Offset.Zero)
         }) {
-            if (!cut) drawOval(Color.Black.copy(alpha = .12f), topLeft = Offset(C - 120, C + 140), size = Size(240f, 34f))
-            if (cut) drawCutFace(shapes, palette, state.progress) else drawWhole(shapes, palette)
-            if (cut) drawProgressRing(state.progress, ring)
+            val anim = cutAnim()
+            when {
+                cut && anim < 1f -> drawCutAnimation(shapes, palette, anim)
+                cut -> {
+                    drawCutFace(shapes, palette, state.progress)
+                    drawProgressRing(state.progress, ring)
+                }
+                else -> {
+                    drawOval(Color.Black.copy(alpha = .12f), topLeft = Offset(C - 120, C + 140), size = Size(240f, 34f))
+                    drawWhole(shapes, palette)
+                }
+            }
         }
-        if (cut) {
+        if (cut && cutAnim() >= 1f) {
             val layout = measurer.measure(
                 percentText,
                 TextStyle(color = Color.White, fontSize = (30 * s / (density * fontScale)).sp, fontWeight = FontWeight.ExtraBold),
@@ -364,4 +381,84 @@ private fun DrawScope.drawProgressRing(progress: Float, color: Color) {
     val end = Offset(C, C) + polar(r, sweep)
     drawCircle(Color.White, radius = 8f, center = end)
     drawCircle(color, radius = 8f, center = end, style = Stroke(3.5f))
+}
+
+// Şef bıçağı: düz sırt, sivri uç, uca doğru kıvrılan keskin ağız ve perçinli tahta sap
+private class KnifeShapes {
+    val blade = Path().apply {
+        moveTo(6f, 44f)
+        cubicTo(40f, 38f, 100f, 34f, 160f, 33f)
+        lineTo(352f, 33f)
+        lineTo(352f, 86f)
+        lineTo(330f, 86f)
+        cubicTo(250f, 86f, 150f, 82f, 90f, 72f)
+        cubicTo(50f, 64f, 22f, 54f, 6f, 44f)
+        close()
+    }
+    val edgeShine = Path().apply {
+        moveTo(14f, 47f)
+        cubicTo(60f, 62f, 160f, 78f, 340f, 80f)
+    }
+    val handle = Path().apply {
+        moveTo(363f, 36f)
+        cubicTo(400f, 31f, 470f, 31f, 506f, 38f)
+        cubicTo(517f, 44f, 517f, 70f, 506f, 77f)
+        cubicTo(470f, 83f, 400f, 83f, 363f, 80f)
+        close()
+    }
+}
+
+private val knifeShapes = KnifeShapes()
+private val steel = Brush.verticalGradient(listOf(Color(0xFFF6F8FA), Color(0xFFC5CCD2), Color(0xFF7F8890)), startY = 33f, endY = 86f)
+private val wood = Brush.verticalGradient(listOf(Color(0xFF6A4329), Color(0xFF4A2C19), Color(0xFF26160C)), startY = 31f, endY = 83f)
+
+private fun DrawScope.drawKnife() {
+    val k = knifeShapes
+    drawPath(k.blade, steel)
+    drawPath(k.blade, Color(0xFF6F7880), style = Stroke(1f))
+    drawPath(k.edgeShine, Color.White.copy(alpha = .75f), style = Stroke(1.6f))
+    drawRoundRect(Color(0xFF8E979E), topLeft = Offset(350f, 30f), size = Size(15f, 58f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(4f))
+    drawPath(k.handle, wood)
+    listOf(398f, 438f, 478f).forEach { drawCircle(Color(0xFFD9D4CC), radius = 3.6f, center = Offset(it, 58f)) }
+}
+
+// Kesme animasyonu: ilk yarıda bıçak domatesi boydan boya keser, ikinci yarıda saplı kapak düşer
+private fun DrawScope.drawCutAnimation(shapes: TomatoShapes, p: TomatoPalette, t: Float) {
+    val ease = { x: Float -> x * x * (3 - 2 * x) }
+    if (t < .5f) {
+        val u = ease(t / .5f)
+        drawOval(Color.Black.copy(alpha = .12f), topLeft = Offset(C - 120, C + 140), size = Size(240f, 34f))
+        drawWhole(shapes, p)
+        // Bıçak testere gibi ileri geri giderek yukarıdan aşağı iner
+        val y = C - 190 + u * 380
+        val saw = 14f * sin(u * Math.PI.toFloat() * 6)
+        // Bıçağın domatesin içine giren kısmı görünmez, yerinde ince bir kesik çizgisi kalır
+        val tomato = Path().apply { addOval(Rect(Offset(C, C), 149f)) }
+        clipPath(tomato) {
+            withTransform({
+                translate(C, y)
+                rotate(-14f, pivot = Offset.Zero)
+            }) { drawLine(Color(0xFF5A0803).copy(alpha = .7f), Offset(-200f, 20f), Offset(200f, 20f), strokeWidth = 2.5f) }
+        }
+        clipPath(tomato, clipOp = ClipOp.Difference) {
+            withTransform({
+                translate(C + saw, y)
+                rotate(-14f, pivot = Offset.Zero)
+                translate(-180f, -60f)
+            }) { drawKnife() }
+        }
+        return
+    }
+    val u = ease((t - .5f) / .5f)
+    drawCutFace(shapes, p, 0f)
+    // Kapak kalkar, döner, küçülür ve sürenin arkasına doğru kaybolur
+    drawIntoCanvas { canvas ->
+        canvas.saveLayer(Rect(-VIEW, -VIEW, VIEW * 2, VIEW * 3), Paint().apply { alpha = 1f - u })
+        withTransform({
+            translate(u * 40f, -70f * sin(u * Math.PI.toFloat()) + u * 300f)
+            rotate(u * 50f, pivot = Offset(C, C))
+            scale(1f - .6f * u, 1f - .6f * u, pivot = Offset(C, C))
+        }) { drawWhole(shapes, p) }
+        canvas.restore()
+    }
 }
