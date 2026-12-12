@@ -2,6 +2,7 @@ package com.example.pomodoro.ui.timer
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
@@ -23,13 +24,17 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -43,6 +48,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
@@ -95,26 +101,52 @@ fun TimerSettingsSheet(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    stringResource(R.string.timer_settings),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f),
-                )
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        stringResource(R.string.timer_settings),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        stringResource(R.string.durations_in_minutes),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.onSurfaceVariant,
+                    )
+                }
                 // Sadece bu paneldeki düğme seslerini açıp kapatır
-                TextButton(onClick = { onStepSounds(!settings.stepSounds) }) {
+                // Açıkken dolu renkli hap, kapalıyken çerçeveli ve soluk görünür
+                val on = settings.stepSounds
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(if (on) colors.primary else Color.Transparent)
+                        .border(1.5.dp, if (on) colors.primary else colors.outline, RoundedCornerShape(50))
+                        .clickable { onStepSounds(!on) }
+                        .padding(horizontal = 14.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(if (on) "🔊" else "🔇", fontSize = 16.sp)
+                    Spacer(Modifier.width(6.dp))
                     Text(
                         stringResource(R.string.step_sounds),
-                        textDecoration = if (settings.stepSounds) null else TextDecoration.LineThrough,
-                        color = if (settings.stepSounds) colors.primary else colors.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        textDecoration = if (on) null else TextDecoration.LineThrough,
+                        color = if (on) colors.onPrimary else colors.onSurfaceVariant,
                     )
                 }
             }
 
+            // Her satır ince bir çizgiyle ayrılır
+            val divider = @Composable { HorizontalDivider(color = colors.outlineVariant) }
             DurationRow(stringResource(R.string.phase_focus), settings.focusMinutes, AppSettings.FOCUS_RANGE, quick = true, onChange = onFocus)
+            divider()
             DurationRow(stringResource(R.string.phase_short_break), settings.shortBreakMinutes, AppSettings.SHORT_RANGE, quick = true, onChange = onShort)
+            divider()
             DurationRow(stringResource(R.string.phase_long_break), settings.longBreakMinutes, AppSettings.LONG_RANGE, quick = true, onChange = onLong)
+            divider()
             DurationRow(stringResource(R.string.long_break_interval), settings.longBreakInterval, AppSettings.INTERVAL_RANGE, quick = false, onChange = onInterval)
+            divider()
 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -131,8 +163,39 @@ fun TimerSettingsSheet(
                 settings.shortBreakMinutes == AppSettings.DEFAULT_SHORT &&
                 settings.longBreakMinutes == AppSettings.DEFAULT_LONG &&
                 settings.longBreakInterval == AppSettings.DEFAULT_INTERVAL
-            OutlinedButton(onClick = onResetDefaults, enabled = !isDefault, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.reset_defaults))
+            divider()
+            // Varsayılana dön önce onay ister, Tamam paneli kapatır
+            var confirmDefaults by remember { mutableStateOf(false) }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                FilledTonalButton(
+                    onClick = { confirmDefaults = true },
+                    enabled = !isDefault,
+                    shape = RoundedCornerShape(16.dp),
+                    contentPadding = PaddingValues(vertical = 14.dp),
+                    modifier = Modifier.weight(1f),
+                ) { Text(stringResource(R.string.reset_defaults)) }
+                Button(
+                    onClick = onDismiss,
+                    shape = RoundedCornerShape(16.dp),
+                    contentPadding = PaddingValues(vertical = 14.dp),
+                    modifier = Modifier.weight(1f),
+                ) { Text(stringResource(R.string.done), fontWeight = FontWeight.Bold) }
+            }
+            if (confirmDefaults) {
+                AlertDialog(
+                    onDismissRequest = { confirmDefaults = false },
+                    title = { Text(stringResource(R.string.reset_defaults_title)) },
+                    text = { Text(stringResource(R.string.reset_defaults_message)) },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            onResetDefaults()
+                            confirmDefaults = false
+                        }) { Text(stringResource(R.string.reset_defaults), fontWeight = FontWeight.Bold) }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { confirmDefaults = false }) { Text(stringResource(R.string.cancel)) }
+                    },
+                )
             }
         }
     }

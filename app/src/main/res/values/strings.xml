@@ -51,6 +51,10 @@
     <string name="fast_mode_on">Fast mode is on.</string>
     <string name="fast_mode_note">Every minute passes in 1 second, so 90 minutes reads 01:30. Turn it off in Settings.</string>
     <string name="reset_defaults">Back to defaults</string>
+    <string name="reset_defaults_title">Go back to defaults?</string>
+    <string name="reset_defaults_message">Focus 25, short break 5, long break 15 minutes and long break interval 4.</string>
+    <string name="durations_in_minutes">Durations are in minutes</string>
+    <string name="done">Done</string>
     <string name="sound_on">Sound on</string>
     <string name="sound_off">Muted</string>
     <string name="durations">Durations</string>
@@ -75,7 +79,6 @@
     <string name="how_many_tomatoes">How many tomatoes?</string>
     <string name="no_label">No label</string>
     <string name="new_label">+ Label</string>
-    <string name="manage_labels">Labels</string>
     <string name="tip_tap_title">Tap a task</string>
     <string name="tip_tap">selects it</string>
     <string name="tip_play_title">▶ button</string>

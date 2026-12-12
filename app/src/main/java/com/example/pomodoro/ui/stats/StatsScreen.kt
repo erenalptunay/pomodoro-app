@@ -58,6 +58,7 @@ import com.example.pomodoro.data.stats.Stats
 import com.example.pomodoro.data.stats.StatsCalculator
 import com.example.pomodoro.sound.Sfx
 import com.example.pomodoro.ui.components.DangerConfirmDialog
+import com.example.pomodoro.ui.components.DangerResetSection
 import com.example.pomodoro.ui.tasks.RipeTomato
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -111,8 +112,8 @@ fun StatsScreen(
                     Tile(stringResource(R.string.stat_harvest), "${stats.harvested} 🧺")
                 }
             }
-            item { GardenCard(data, onNav = { viewModel.play(Sfx.NAV) }) }
-            item { BadgesSection(data, stats, onTap = { viewModel.play(Sfx.TAP) }) }
+            item { GardenCard(data, onNav = { viewModel.play(Sfx.SKIP) }) }
+            item { BadgesSection(data, stats, onTap = { viewModel.play(Sfx.SELECT) }) }
         } else {
             item { ReportTiles(stats) }
             item { WeekChart(stats.last7) }
@@ -120,19 +121,7 @@ fun StatsScreen(
             if (stats.byTask.isNotEmpty()) item { ByTask(stats) }
         }
         item {
-            Column(Modifier.padding(top = 18.dp)) {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                TextButton(
-                    onClick = { confirmClear = true },
-                    enabled = data.sessions.isNotEmpty(),
-                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                ) {
-                    Text(
-                        stringResource(R.string.clear_stats),
-                        color = if (data.sessions.isNotEmpty()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline,
-                    )
-                }
-            }
+            DangerResetSection(stringResource(R.string.clear_stats), data.sessions.isNotEmpty()) { confirmClear = true }
         }
     }
 
@@ -359,15 +348,15 @@ private fun Summary(s: Stats) {
     val locale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
     val lines = buildList {
         if (s.weekCount == 0) {
-            add(stringResource(R.string.sum_empty))
+            add("🌱" to stringResource(R.string.sum_empty))
         } else {
-            add(stringResource(R.string.sum_week, s.weekCount, formatMinutes(s.weekMinutes)))
-            s.bestDay?.let { add(stringResource(R.string.sum_best_day, it.date.dayOfWeek.getDisplayName(TextStyle.FULL, locale), it.count)) }
-            s.busiestHour?.let { add(stringResource(R.string.sum_hour, "%02d:00".format(it), "%02d:00".format((it + 1) % 24))) }
-            add(stringResource(R.string.sum_average, String.format(locale, "%.1f", s.average7), s.activeDays7))
+            add("🍅" to stringResource(R.string.sum_week, s.weekCount, formatMinutes(s.weekMinutes)))
+            s.bestDay?.let { add("📅" to stringResource(R.string.sum_best_day, it.date.dayOfWeek.getDisplayName(TextStyle.FULL, locale), it.count)) }
+            s.busiestHour?.let { add("⏰" to stringResource(R.string.sum_hour, "%02d:00".format(it), "%02d:00".format((it + 1) % 24))) }
+            add("📈" to stringResource(R.string.sum_average, String.format(locale, "%.1f", s.average7), s.activeDays7))
         }
-        if (s.streak > 0) add(stringResource(R.string.sum_streak, s.streak, s.longestStreak))
-        add(stringResource(R.string.sum_tasks, s.harvested, s.growing))
+        if (s.streak > 0) add("🔥" to stringResource(R.string.sum_streak, s.streak, s.longestStreak))
+        add("✅" to stringResource(R.string.sum_tasks, s.harvested, s.growing))
     }
     Column(
         Modifier
@@ -375,10 +364,19 @@ private fun Summary(s: Stats) {
             .clip(RoundedCornerShape(20.dp))
             .background(MaterialTheme.colorScheme.surfaceContainer)
             .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text(stringResource(R.string.summary), fontWeight = FontWeight.Bold)
-        lines.forEach { Text("• $it", style = MaterialTheme.typography.bodyMedium) }
+        // Her satırın başında yuvarlak zeminli bir emoji durur
+        lines.forEach { (emoji, text) ->
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(
+                    Modifier.size(30.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest),
+                    contentAlignment = Alignment.Center,
+                ) { Text(emoji, fontSize = 15.sp) }
+                Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+            }
+        }
     }
 }
 

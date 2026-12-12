@@ -64,10 +64,12 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.pomodoro.R
+import com.example.pomodoro.sound.Sfx
 import com.example.pomodoro.data.AppData
 import com.example.pomodoro.data.Label
 import com.example.pomodoro.data.Task
 import com.example.pomodoro.ui.components.DangerConfirmDialog
+import com.example.pomodoro.ui.components.DangerResetSection
 import com.example.pomodoro.ui.theme.LabelColors
 import com.example.pomodoro.ui.theme.labelColor
 
@@ -115,10 +117,6 @@ fun TasksScreen(
                     newLabelFor = onCreated
                     dialog = TaskDialog.Labels
                 },
-                onManageLabels = {
-                    newLabelFor = null
-                    dialog = TaskDialog.Labels
-                },
             )
         }
         item { TipBox() }
@@ -148,13 +146,13 @@ fun TasksScreen(
                     viewModel.startNow(task.id)
                     onGoToTimer()
                 },
-                onEdit = { dialog = TaskDialog.Edit(task.id) },
+                onEdit = { viewModel.play(Sfx.NAV); dialog = TaskDialog.Edit(task.id) },
             )
         }
 
         if (data.harvestedTasks.isNotEmpty()) {
             item {
-                TextButton(onClick = { showHarvested = !showHarvested }) {
+                TextButton(onClick = { viewModel.play(Sfx.SELECT); showHarvested = !showHarvested }) {
                     Text(
                         stringResource(R.string.harvested_count, data.harvestedTasks.size) + if (showHarvested) "  ▲" else "  ▼",
                         fontWeight = FontWeight.Bold,
@@ -170,17 +168,7 @@ fun TasksScreen(
 
         // Yanlışlıkla basılmasın diye en altta ve çizgiyle ayrılmış
         item {
-            Column(Modifier.padding(top = 18.dp)) {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                TextButton(
-                    onClick = { dialog = TaskDialog.ClearAll },
-                    enabled = data.tasks.isNotEmpty(),
-                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                ) { Text(
-                        stringResource(R.string.clear_tasks),
-                        color = if (data.tasks.isNotEmpty()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline,
-                    ) }
-            }
+            DangerResetSection(stringResource(R.string.clear_tasks), data.tasks.isNotEmpty()) { dialog = TaskDialog.ClearAll }
         }
     }
 
@@ -256,7 +244,6 @@ private fun QuickAdd(
     labels: List<Label>,
     onAdd: (String, Int, Long?) -> Unit,
     onNewLabel: ((Long) -> Unit) -> Unit,
-    onManageLabels: () -> Unit,
 ) {
     var title by rememberSaveable { mutableStateOf("") }
     var estimate by rememberSaveable { mutableIntStateOf(1) }
@@ -301,7 +288,6 @@ private fun QuickAdd(
             selected = labelId,
             onPick = { labelId = it },
             onNew = { onNewLabel { id -> labelId = id } },
-            onManage = onManageLabels,
         )
     }
 }
@@ -329,7 +315,7 @@ private fun SmallRound(text: String, enabled: Boolean, onClick: () -> Unit) {
     ) { Text(text, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = colors.onPrimaryContainer) }
 }
 
-// Etiketsiz, var olan etiketler, yeni etiket ve etiketleri yönetme çipleri
+// Etiketsiz, var olan etiketler ve etiket paneli çipleri
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun LabelChips(
@@ -337,13 +323,11 @@ private fun LabelChips(
     selected: Long?,
     onPick: (Long?) -> Unit,
     onNew: () -> Unit,
-    onManage: (() -> Unit)? = null,
 ) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Chip(stringResource(R.string.no_label), null, selected == null) { onPick(null) }
         labels.forEach { l -> Chip(l.name, labelColor(l.colorIndex), selected == l.id) { onPick(l.id) } }
         Chip(stringResource(R.string.new_label), null, false, dashed = true, onClick = onNew)
-        if (onManage != null && labels.isNotEmpty()) Chip(stringResource(R.string.manage_labels), null, false, dashed = true, onClick = onManage)
     }
 }
 

@@ -51,6 +51,10 @@
     <string name="fast_mode_on">Hızlı mod açık.</string>
     <string name="fast_mode_note">Her dakika 1 saniyede geçer, 90 dakika sayaçta 01:30 görünür. Ayarlar ekranından kapatabilirsin.</string>
     <string name="reset_defaults">Varsayılana dön</string>
+    <string name="reset_defaults_title">Varsayılana dönülsün mü?</string>
+    <string name="reset_defaults_message">Odak 25, kısa mola 5, uzun mola 15 dakika ve uzun mola aralığı 4 olur.</string>
+    <string name="durations_in_minutes">Süreler dakika cinsinden</string>
+    <string name="done">Tamam</string>
     <string name="sound_on">Ses açık</string>
     <string name="sound_off">Sessiz</string>
     <string name="durations">Süreler</string>
@@ -75,7 +79,6 @@
     <string name="how_many_tomatoes">Kaç domates sürer?</string>
     <string name="no_label">Etiketsiz</string>
     <string name="new_label">+ Etiket</string>
-    <string name="manage_labels">Etiketler</string>
     <string name="tip_tap_title">Göreve dokun</string>
     <string name="tip_tap">görevi seçer</string>
     <string name="tip_play_title">▶ düğmesi</string>
