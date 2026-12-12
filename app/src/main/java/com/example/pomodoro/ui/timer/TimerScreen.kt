@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
@@ -46,7 +45,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -106,7 +104,7 @@ fun TimerContent(
     onSelectPhase: (Phase) -> Unit,
     onOpenTasks: () -> Unit,
     modifier: Modifier = Modifier,
-    hero: @Composable (Modifier) -> Unit = { ProgressHero(state, it) },
+    hero: @Composable (Modifier) -> Unit = { TomatoHero(state, it) },
 ) {
     val phaseColor by animateColorAsState(state.phase.color(), label = "phaseColor")
     var pendingPhase by rememberSaveable { mutableStateOf<Phase?>(null) }
@@ -233,21 +231,6 @@ private fun ConfirmDialog(
             }) { Text(confirm) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
-    )
-}
-
-// Domates çizilene kadar kalan süreyi gösteren ilerleme halkası
-@Composable
-private fun ProgressHero(state: TimerState, modifier: Modifier = Modifier) {
-    val color = state.phase.color()
-    CircularProgressIndicator(
-        progress = { state.progress },
-        modifier = modifier.padding(24.dp),
-        color = color,
-        trackColor = color.copy(alpha = 0.15f),
-        strokeWidth = 12.dp,
-        strokeCap = StrokeCap.Round,
-        gapSize = 0.dp,
     )
 }
 

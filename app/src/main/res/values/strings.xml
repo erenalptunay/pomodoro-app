@@ -39,4 +39,6 @@
     <string name="task_pick_hint">What are you focusing on?</string>
     <string name="task_now">Now</string>
     <string name="round_of">Round %1$d/%2$d</string>
+    <string name="percent_format">%1$d%%</string>
+    <string name="tomato_progress">Tomato, %1$d percent done</string>
 </resources>

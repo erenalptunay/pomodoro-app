@@ -28,6 +28,8 @@ fun buildColorScheme(dark: Boolean, tint: Color, accent: Color): ColorScheme {
         darkColorScheme(
             primary = accent, onPrimary = Color.White,
             primaryContainer = accentSoft, onPrimaryContainer = onAccentSoft,
+            secondaryContainer = t[2], onSecondaryContainer = t[4],
+            tertiaryContainer = t[2], onTertiaryContainer = t[4],
             background = bg, onBackground = t[4],
             surface = bg, onSurface = t[4], onSurfaceVariant = t[5],
             surfaceContainerLowest = bg, surfaceContainerLow = t[1], surfaceContainer = t[1],
@@ -39,6 +41,8 @@ fun buildColorScheme(dark: Boolean, tint: Color, accent: Color): ColorScheme {
         lightColorScheme(
             primary = accent, onPrimary = Color.White,
             primaryContainer = accentSoft, onPrimaryContainer = onAccentSoft,
+            secondaryContainer = t[2], onSecondaryContainer = t[4],
+            tertiaryContainer = t[2], onTertiaryContainer = t[4],
             background = bg, onBackground = t[4],
             surface = bg, onSurface = t[4], onSurfaceVariant = t[5],
             surfaceContainerLowest = Color.White, surfaceContainerLow = t[1], surfaceContainer = t[1],
