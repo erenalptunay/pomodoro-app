@@ -1,6 +1,10 @@
 package com.example.pomodoro.ui.timer
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
@@ -201,44 +205,61 @@ private class TomatoShapes {
     }
 }
 
+// Kapağın sayaca uçacağı yer: domatesin ortasından sayacın ortasına piksel cinsinden uzaklık
+val LocalCapTarget = compositionLocalOf<() -> Offset?> { { null } }
+
+// Kesim saati saniye cinsinden: önce bıçak, sonra kapak düşer, meyve suyu biraz daha akar
+const val KNIFE_SECONDS = .517f
+const val DROP_SECONDS = .48f
+const val JUICE_SECONDS = 3.4f
+private const val CUT_DONE = KNIFE_SECONDS + DROP_SECONDS
+
 // Kesilmemiş domates ya da kesik yüzü ilerleme halkası ve yüzde ile birlikte çizer
 @Composable
 fun TomatoHero(
     state: TimerState,
     modifier: Modifier = Modifier,
     cut: Boolean = state.inSession,
-    cutAnim: () -> Float = { 1f },
+    cutClock: () -> Float = { 99f },
 ) {
     val shapes = remember { TomatoShapes() }
+    val juice = remember { juiceDrops() }
     val measurer = rememberTextMeasurer()
     val palette = state.phase.tomatoPalette()
     val ring = state.phase.color()
     val percent = (state.progress * 100).roundToInt().coerceIn(0, 100)
     val percentText = stringResource(R.string.percent_format, percent)
     val description = stringResource(R.string.tomato_progress, percent)
+    val capTarget = LocalCapTarget.current
 
     Canvas(modifier.semantics { contentDescription = description }) {
         val s = size.minDimension / VIEW
         val left = (size.width - VIEW * s) / 2
         val top = (size.height - VIEW * s) / 2
-        withTransform({
-            translate(left, top)
-            scale(s, s, pivot = Offset.Zero)
-        }) {
-            val anim = cutAnim()
+        val clock = cutClock()
+        // Sayacın yeri bilinmiyorsa kapak domatesin biraz altına iner
+        val target = capTarget()?.let { Offset(it.x / s, it.y / s) } ?: Offset(0f, 250f)
+        val view: DrawScope.(DrawScope.() -> Unit) -> Unit = { block ->
+            withTransform({
+                translate(left, top)
+                scale(s, s, pivot = Offset.Zero)
+            }) { block() }
+        }
+        view {
             when {
-                cut && anim < 1f -> drawCutAnimation(shapes, palette, anim)
-                cut -> {
-                    drawCutFace(shapes, palette, state.progress)
-                    drawProgressRing(state.progress, ring)
-                }
-                else -> {
+                !cut -> {
                     drawOval(Color.Black.copy(alpha = .12f), topLeft = Offset(C - 120, C + 140), size = Size(240f, 34f))
                     drawWhole(shapes, palette)
                 }
+                clock < KNIFE_SECONDS -> drawKnifeCut(shapes, palette, clock / .55f * 1000f)
+                else -> {
+                    drawCutFace(shapes, palette, if (clock < CUT_DONE) 0f else state.progress)
+                    if (clock >= CUT_DONE) drawProgressRing(state.progress, ring)
+                    if (clock < KNIFE_SECONDS + JUICE_SECONDS) drawJuice(juice, palette, clock - KNIFE_SECONDS)
+                }
             }
         }
-        if (cut && cutAnim() >= 1f) {
+        if (cut && clock >= CUT_DONE) {
             val layout = measurer.measure(
                 percentText,
                 TextStyle(color = Color.White, fontSize = (30 * s / (density * fontScale)).sp, fontWeight = FontWeight.ExtraBold),
@@ -247,6 +268,10 @@ fun TomatoHero(
             val pillTopLeft = Offset(center.x - pill.width / 2, center.y - pill.height / 2)
             drawRoundRect(ring.copy(alpha = .92f), pillTopLeft, pill, androidx.compose.ui.geometry.CornerRadius(pill.height / 2))
             drawText(layout, topLeft = Offset(center.x - layout.size.width / 2f, center.y - layout.size.height / 2f))
+        }
+        // Kapak en üstte uçar ve sayacın arkasında saydam durur
+        if (cut && clock >= KNIFE_SECONDS) view {
+            drawCap(shapes, palette, capFrame(((clock - KNIFE_SECONDS) / DROP_SECONDS).coerceIn(0f, 1f), target))
         }
     }
 }
@@ -399,12 +424,27 @@ private class KnifeShapes {
         moveTo(14f, 47f)
         cubicTo(60f, 62f, 160f, 78f, 340f, 80f)
     }
+    val spineShine = Path().apply {
+        moveTo(30f, 41f)
+        cubicTo(80f, 37f, 140f, 35f, 350f, 35.5f)
+    }
+    val flat = Path().apply {
+        moveTo(120f, 40f)
+        lineTo(345f, 40f)
+        lineTo(345f, 74f)
+        cubicTo(260f, 76f, 180f, 70f, 120f, 62f)
+        close()
+    }
     val handle = Path().apply {
         moveTo(363f, 36f)
         cubicTo(400f, 31f, 470f, 31f, 506f, 38f)
         cubicTo(517f, 44f, 517f, 70f, 506f, 77f)
         cubicTo(470f, 83f, 400f, 83f, 363f, 80f)
         close()
+    }
+    val handleShine = Path().apply {
+        moveTo(370f, 40f)
+        cubicTo(410f, 36f, 465f, 36f, 500f, 42f)
     }
 }
 
@@ -414,51 +454,211 @@ private val wood = Brush.verticalGradient(listOf(Color(0xFF6A4329), Color(0xFF4A
 
 private fun DrawScope.drawKnife() {
     val k = knifeShapes
+    drawOval(Color(0xFF3A1408).copy(alpha = .16f), topLeft = Offset(20f, 92f), size = Size(480f, 20f))
     drawPath(k.blade, steel)
     drawPath(k.blade, Color(0xFF6F7880), style = Stroke(1f))
     drawPath(k.edgeShine, Color.White.copy(alpha = .75f), style = Stroke(1.6f))
+    drawPath(k.spineShine, Color.White.copy(alpha = .5f), style = Stroke(1f))
+    drawPath(k.flat, Color.White.copy(alpha = .08f))
     drawRoundRect(Color(0xFF8E979E), topLeft = Offset(350f, 30f), size = Size(15f, 58f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(4f))
+    drawRoundRect(Color(0xFF6F7880), topLeft = Offset(350f, 30f), size = Size(15f, 58f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(4f), style = Stroke(.8f))
     drawPath(k.handle, wood)
+    drawPath(k.handleShine, Color.White.copy(alpha = .18f), style = Stroke(2f))
     listOf(398f, 438f, 478f).forEach { drawCircle(Color(0xFFD9D4CC), radius = 3.6f, center = Offset(it, 58f)) }
 }
 
-// Kesme animasyonu: ilk yarıda bıçak domatesi boydan boya keser, ikinci yarıda saplı kapak düşer
-private fun DrawScope.drawCutAnimation(shapes: TomatoShapes, p: TomatoPalette, t: Float) {
-    val ease = { x: Float -> x * x * (3 - 2 * x) }
-    if (t < .5f) {
-        val u = ease(t / .5f)
-        drawOval(Color.Black.copy(alpha = .12f), topLeft = Offset(C - 120, C + 140), size = Size(240f, 34f))
-        drawWhole(shapes, p)
-        // Bıçak testere gibi ileri geri giderek yukarıdan aşağı iner
-        val y = C - 190 + u * 380
-        val saw = 14f * sin(u * Math.PI.toFloat() * 6)
-        // Bıçağın domatesin içine giren kısmı görünmez, yerinde ince bir kesik çizgisi kalır
-        val tomato = Path().apply { addOval(Rect(Offset(C, C), 149f)) }
-        clipPath(tomato) {
-            withTransform({
-                translate(C, y)
-                rotate(-14f, pivot = Offset.Zero)
-            }) { drawLine(Color(0xFF5A0803).copy(alpha = .7f), Offset(-200f, 20f), Offset(200f, 20f), strokeWidth = 2.5f) }
+private fun smooth(x: Float) = x * x * (3 - 2 * x)
+
+// Bıçağın ilerleyişi: hızlı yaklaşma, kabukta takılma, yavaş kesme ve çıkışta hızlanma
+private val KNIFE_PATH = listOf(0f to -150f, 130f to -64f, 190f to -58f, 280f to -50f, 400f to 24f, 540f to 108f, 670f to 196f, 760f to 256f, 860f to 330f)
+
+private fun knifeY(ms: Float): Float {
+    for (i in 1 until KNIFE_PATH.size) {
+        val (t1, b) = KNIFE_PATH[i]
+        if (ms <= t1) {
+            val (t0, a) = KNIFE_PATH[i - 1]
+            return a + (b - a) * smooth(((ms - t0) / (t1 - t0)).coerceIn(0f, 1f))
         }
-        clipPath(tomato, clipOp = ClipOp.Difference) {
+    }
+    return KNIFE_PATH.last().second
+}
+
+private const val KNIFE_ANGLE = 45f
+private const val BLADE_MID = (6f + 352f) / 2f
+private const val EDGE = 82f
+private const val RIM = 149f
+
+// Kesme: bıçak sağ üstten çapraz girer ve ağzıyla keser, domatesin içindeki kısmı görünmez
+private fun DrawScope.drawKnifeCut(shapes: TomatoShapes, p: TomatoPalette, ms: Float) {
+    // Bu çizimin merkezi tasarımdakinden 20 birim aşağıda, bıçak yolu da o kadar kayar
+    val ty = knifeY(ms) + (C - 170f)
+    val saw = if (ms > 170 && ms < 780) 26f * sin((ms - 170) / 60) else 0f
+    val tx = C - BLADE_MID + saw
+    val edgeY = ty + EDGE
+    val inside = ((edgeY - (C - RIM)) / (RIM * 2)).coerceIn(0f, 1f)
+
+    drawOval(Color.Black.copy(alpha = .12f), topLeft = Offset(C - 120, C + 140), size = Size(240f, 34f))
+    // Kapak bıçağın gittiği yöne biraz sürüklenir
+    withTransform({
+        translate(-4.2f * inside, 4.2f * inside)
+        rotate(-1.2f * inside, pivot = Offset(C, C))
+    }) { drawWhole(shapes, p) }
+
+    val knifeAlpha = when {
+        ms < 70 -> ms / 70
+        ms > 865 -> (1 - (ms - 865) / 75).coerceAtLeast(0f)
+        else -> 1f
+    }
+    val tomato = Path().apply { addOval(Rect(Offset(C, C), RIM)) }
+    clipPath(tomato, clipOp = ClipOp.Difference) {
+        withLayerAlpha(knifeAlpha) {
             withTransform({
-                translate(C + saw, y)
-                rotate(-14f, pivot = Offset.Zero)
-                translate(-180f, -60f)
+                rotate(KNIFE_ANGLE, pivot = Offset(C, C))
+                translate(tx, ty)
             }) { drawKnife() }
         }
-        return
     }
-    val u = ease((t - .5f) / .5f)
-    drawCutFace(shapes, p, 0f)
-    // Kapak kalkar, döner, küçülür ve sürenin arkasına doğru kaybolur
+    // Bıçak ağzının geçtiği yere kadar kabukta ince bir kesik çizgisi kalır
+    if (edgeY > C - RIM && ms < 850) {
+        rotate(KNIFE_ANGLE, pivot = Offset(C, C)) {
+            clipRect(-VIEW, -VIEW, VIEW * 2, edgeY) {
+                drawCircle(Color(0xFF5A0803).copy(alpha = .8f), radius = RIM, center = Offset(C, C), style = Stroke(2.2f))
+            }
+        }
+    }
+}
+
+// Verilen saydamlıkla ayrı bir katmanda çizer
+private inline fun DrawScope.withLayerAlpha(alpha: Float, block: DrawScope.() -> Unit) {
+    if (alpha >= .999f) return block()
+    if (alpha <= 0f) return
     drawIntoCanvas { canvas ->
-        canvas.saveLayer(Rect(-VIEW, -VIEW, VIEW * 2, VIEW * 3), Paint().apply { alpha = 1f - u })
-        withTransform({
-            translate(u * 40f, -70f * sin(u * Math.PI.toFloat()) + u * 300f)
-            rotate(u * 50f, pivot = Offset(C, C))
-            scale(1f - .6f * u, 1f - .6f * u, pivot = Offset(C, C))
-        }) { drawWhole(shapes, p) }
+        canvas.saveLayer(Rect(-VIEW * 3, -VIEW * 3, VIEW * 4, VIEW * 4), Paint().apply { this.alpha = alpha })
+        block()
         canvas.restore()
+    }
+}
+
+// Kapağın bir andaki yeri, dönüşü, ölçeği ve saydamlığı
+private class CapFrame(val x: Float, val y: Float, val rot: Float, val sx: Float, val sy: Float, val alpha: Float)
+
+private val EaseOut = CubicBezierEasing(0f, 0f, .58f, 1f)
+private val EaseIn = CubicBezierEasing(.42f, 0f, 1f, 1f)
+
+// Kapak kalkar, havada takla atıp alt yüzünü gösterir, sayaca iner, hafifçe zıplar ve saydam oturur
+private fun capFrame(u: Float, target: Offset): CapFrame {
+    val dx = target.x
+    val dy = target.y
+    // anahtar kareler: an, x, y, dönüş, en, boy, saydamlık ve sonraki kareye geçişin yumuşaması
+    val keys = listOf(
+        floatArrayOf(0f, -4.2f, 4.2f, -1.2f, 1f, 1f, 1f) to EaseOut,
+        floatArrayOf(.14f, -16f, -22f, -3f, 1.03f, 1.03f, 1f) to EaseIn,
+        floatArrayOf(.26f, -26f + dx * .08f, -8f + dy * .08f, -6f, 1.02f, .45f, 1f) to LinearEasing,
+        floatArrayOf(.33f, dx * .25f, dy * .25f, -9f, 1f, 0f, 1f) to LinearEasing,
+        floatArrayOf(.45f, dx * .5f, dy * .5f, -12f, 1f, -1f, 1f) to LinearEasing,
+        floatArrayOf(.57f, dx * .75f, dy * .75f, -12f, 1f, 0f, 1f) to EaseIn,
+        floatArrayOf(.72f, dx, dy, -10f, 1f, 1f, .9f) to EaseOut,
+        floatArrayOf(.82f, dx, dy - 14f, -8f, 1f, 1f, .6f) to EaseIn,
+        floatArrayOf(.9f, dx, dy, -9f, 1f, 1f, .32f) to LinearEasing,
+        floatArrayOf(1f, dx, dy, -9f, 1f, 1f, .32f) to LinearEasing,
+    )
+    var i = 1
+    while (i < keys.size - 1 && u > keys[i].first[0]) i++
+    val (a, easing) = keys[i - 1]
+    val b = keys[i].first
+    val f = easing.transform(((u - a[0]) / (b[0] - a[0])).coerceIn(0f, 1f))
+    val v = { k: Int -> a[k] + (b[k] - a[k]) * f }
+    return CapFrame(v(1), v(2), v(3), v(4), v(5), v(6))
+}
+
+private fun DrawScope.drawCap(shapes: TomatoShapes, p: TomatoPalette, f: CapFrame) {
+    if (kotlin.math.abs(f.sy) < .01f) return
+    withLayerAlpha(f.alpha) {
+        withTransform({
+            translate(f.x, f.y)
+            rotate(f.rot, pivot = Offset(C, C))
+            scale(f.sx, f.sy, pivot = Offset(C, C))
+        }) {
+            // Ters döndüğünde kapağın kesik alt yüzü görünür
+            if (f.sy > 0) drawWhole(shapes, p) else drawCapUnderside(p)
+        }
+    }
+}
+
+// Kapağın alt yüzü: et, ortada göbek, odacık başlangıçları ve birkaç çekirdek
+private fun DrawScope.drawCapUnderside(p: TomatoPalette) {
+    val center = Offset(C, C)
+    drawCircle(Brush.radialGradient(.9f to p.skin[0], 1f to p.skin[1], center = center, radius = RIM), RIM, center)
+    drawCircle(
+        Brush.radialGradient(0f to p.wall[0], .2f to p.wall[1], .55f to p.wall[2], .82f to p.wall[3], 1f to p.wall[4], center = center, radius = 143f),
+        143f, center,
+    )
+    scale(1.22f, pivot = center) {
+        for (k in 0 until 8) {
+            val a = k * 45f + 22.5f
+            val r = Math.toRadians(a.toDouble())
+            val x = (C + 70 * kotlin.math.cos(r)).toFloat()
+            val y = (C + 70 * kotlin.math.sin(r)).toFloat()
+            rotate(a, pivot = Offset(x, y)) {
+                drawOval(p.gel[1].copy(alpha = .9f), topLeft = Offset(x - 24, y - 12), size = Size(48f, 24f))
+                listOf(-6f, 6f).forEach { o ->
+                    drawOval(Color(0xFFE8BE55), topLeft = Offset(x - 3.6f, y + o - 2.6f), size = Size(7.2f, 5.2f))
+                }
+            }
+        }
+        drawCircle(Brush.radialGradient(listOf(Color(0xFFFFF3EA).copy(alpha = .8f), Color.Transparent), center = center, radius = 34f), 34f, center)
+    }
+    drawCircle(
+        Brush.radialGradient(0f to Color.White.copy(alpha = .55f), .45f to Color.White.copy(alpha = .12f), 1f to Color.Transparent, center = Offset(C - 40, C - 60), radius = 200f),
+        143f, center,
+    )
+}
+
+// Kesik yüzün kenarından süzülen meyve suyu damlası
+private class JuiceDrop(val x: Float, val y: Float, val scale: Float, val jx: Float, val jy: Float, val duration: Float, val delay: Float)
+
+private val dropShape = Path().apply {
+    moveTo(0f, 0f)
+    cubicTo(2.6f, 3f, 3.2f, 6.5f, 0f, 8.6f)
+    cubicTo(-3.2f, 6.5f, -2.6f, 3f, 0f, 0f)
+    close()
+}
+
+private fun juiceDrops(): List<JuiceDrop> {
+    val rnd = java.util.Random()
+    return (0 until 7).map { i ->
+        val a = Math.toRadians(20.0 + i * 23 + (rnd.nextFloat() - .5) * 12)
+        val rr = 104 + rnd.nextFloat() * 30
+        JuiceDrop(
+            x = (C + rr * kotlin.math.cos(a)).toFloat(),
+            y = (C + rr * kotlin.math.sin(a)).toFloat(),
+            scale = 1 + rnd.nextFloat() * .6f,
+            jx = (kotlin.math.cos(a) * 3).toFloat(),
+            jy = 8 + rnd.nextFloat() * 10,
+            duration = 1.4f + rnd.nextFloat(),
+            delay = rnd.nextFloat() * .9f,
+        )
+    }
+}
+
+private val JuiceEasing = CubicBezierEasing(.55f, 0f, .9f, .6f)
+
+private fun DrawScope.drawJuice(drops: List<JuiceDrop>, p: TomatoPalette, seconds: Float) {
+    drops.forEach { d ->
+        val t = (seconds - d.delay) / d.duration
+        if (t <= 0f || t >= 1f) return@forEach
+        val e = JuiceEasing.transform(t)
+        // ilk anda belirir, sonra aşağı süzülürken uzar ve kaybolur
+        val (alpha, sx, sy, mx, my) = if (e < .15f) {
+            val k = e / .15f
+            listOf(.95f * k, .4f + .6f * k, .4f + .7f * k, 0f, 0f)
+        } else {
+            val k = (e - .15f) / .85f
+            listOf(.95f * (1 - k), 1f - .2f * k, 1.1f + .4f * k, d.jx * k, d.jy * k)
+        }
+        withTransform({
+            translate(d.x + mx, d.y + my)
+            scale(d.scale * sx, d.scale * sy, pivot = Offset.Zero)
+        }) { drawPath(dropShape, p.gel[1].copy(alpha = alpha.coerceIn(0f, 1f))) }
     }
 }

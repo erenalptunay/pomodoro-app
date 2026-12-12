@@ -3,6 +3,10 @@ package com.example.pomodoro.ui.timer
 import androidx.annotation.StringRes
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.LaunchedEffect
@@ -39,6 +43,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -129,12 +134,17 @@ fun TimerScreen(
         )
     }
 
-    // Her yeni başlangıçta bıçak ve kapak animasyonu 1 saniyede oynar
-    val cutAnim = remember { Animatable(1f) }
+    // Her yeni başlangıçta bıçak ve kapak 1 saniyede oynar, meyve suyu biraz daha akar
+    // Ekrana geri dönünce eski kesim yeniden oynamaz, yeni kesim ilk kareden başlar
+    val cutClock = remember { Animatable(99f) }
+    var playedToken by remember { mutableIntStateOf(cutToken) }
     LaunchedEffect(cutToken) {
-        if (cutToken > 0) {
-            cutAnim.snapTo(0f)
-            cutAnim.animateTo(1f, tween(durationMillis = CUT_MILLIS.toInt(), easing = LinearEasing))
+        if (cutToken != playedToken) {
+            val end = KNIFE_SECONDS + JUICE_SECONDS
+            cutClock.snapTo(0f)
+            playedToken = cutToken
+            cutClock.animateTo(end, tween(durationMillis = (end * 1000).toInt(), easing = LinearEasing))
+            cutClock.snapTo(99f)
         }
     }
     TimerContent(
@@ -153,7 +163,7 @@ fun TimerScreen(
         onToggleSound = viewModel::toggleSound,
         onOpenDurations = { showDurations = true },
         onOpenFocus = { askFocus = true },
-        hero = { TomatoHero(state, it, cut = state.inSession || armed, cutAnim = { cutAnim.value }) },
+        hero = { TomatoHero(state, it, cut = state.inSession || armed, cutClock = { if (cutToken != playedToken) 0f else cutClock.value }) },
     )
 }
 
@@ -200,8 +210,15 @@ fun TimerContent(
     }
     val onSkipClick = { if (state.inSession) pendingAction = PendingAction.SKIP else onSkip() }
 
+    // Kapağın uçacağı yer için domatesin ve sayacın ekrandaki ortası izlenir
+    var heroCenter by remember { mutableStateOf<Offset?>(null) }
+    var timeCenter by remember { mutableStateOf<Offset?>(null) }
+    val capTarget: () -> Offset? = { heroCenter?.let { h -> timeCenter?.let { it - h } } }
+    val trackHero = Modifier.onGloballyPositioned { heroCenter = it.boundsInRoot().center }
     val timeBlock: @Composable () -> Unit = {
-        TimeText(state = state, color = phaseColor, big = bigTimer)
+        Box(Modifier.onGloballyPositioned { timeCenter = it.boundsInRoot().center }) {
+            TimeText(state = state, color = phaseColor, big = bigTimer)
+        }
     }
     val dock: @Composable () -> Unit = {
         ControlDock(
@@ -224,6 +241,7 @@ fun TimerContent(
     }
 
     // Ekran yatay ise domates solda kontroller sağda dizilir
+    CompositionLocalProvider(LocalCapTarget provides capTarget) {
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         if (maxWidth > maxHeight) {
             Row(
@@ -235,7 +253,7 @@ fun TimerContent(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    hero(Modifier.weight(1f, fill = false).aspectRatio(1f))
+                    hero(Modifier.weight(1f, fill = false).aspectRatio(1f).then(trackHero))
                     timeBlock()
                 }
                 Column(
@@ -257,7 +275,7 @@ fun TimerContent(
                     modifier = Modifier.weight(1f).fillMaxWidth(),
                     contentAlignment = Alignment.Center,
                 ) {
-                    hero(Modifier.sizeIn(maxWidth = 340.dp, maxHeight = 340.dp).aspectRatio(1f))
+                    hero(Modifier.sizeIn(maxWidth = 340.dp, maxHeight = 340.dp).aspectRatio(1f).then(trackHero))
                 }
                 timeBlock()
                 Spacer(Modifier.height(10.dp))
@@ -266,6 +284,7 @@ fun TimerContent(
                 taskCard()
             }
         }
+    }
     }
 
     pendingPhase?.let { phase ->
