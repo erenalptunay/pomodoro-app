@@ -1,6 +1,11 @@
 package com.example.pomodoro
 
+import android.app.Activity
 import android.app.Application
+import android.os.Bundle
+import com.example.pomodoro.service.TimerNotifications
+import com.example.pomodoro.service.TimerService
+import com.example.pomodoro.timer.TimerStatus
 import com.example.pomodoro.data.PomodoroRepository
 import com.example.pomodoro.data.settings.SettingsRepository
 import com.example.pomodoro.timer.Phase
@@ -23,11 +28,33 @@ class PomodoroApplication : Application() {
     val timer by lazy {
         PomodoroTimer(appScope, onFinished = { phase, minutes ->
             if (phase == Phase.FOCUS) repository.recordFocus(minutes)
+            // Uygulama açık değilse faz bitişi bildirimle haber verilir
+            if (visibleActivities == 0) TimerNotifications.notifyFinished(this, phase)
         })
+    }
+
+    // Ekranda görünen Activity sayısı, bildirim gerekip gerekmediğini söyler
+    private var visibleActivities = 0
+    private val visibility = object : ActivityLifecycleCallbacks {
+        override fun onActivityStarted(activity: Activity) { visibleActivities++ }
+        override fun onActivityStopped(activity: Activity) { visibleActivities-- }
+        override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
+        override fun onActivityResumed(activity: Activity) = Unit
+        override fun onActivityPaused(activity: Activity) = Unit
+        override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
+        override fun onActivityDestroyed(activity: Activity) = Unit
     }
 
     override fun onCreate() {
         super.onCreate()
+        registerActivityLifecycleCallbacks(visibility)
+        TimerNotifications.createChannels(this)
+        // Sayaç çalışmaya başlayınca arka plan servisi ve bildirimi açılır
+        appScope.launch {
+            timer.state.map { it.status == TimerStatus.RUNNING }.distinctUntilChanged().collect { running ->
+                if (running) runCatching { TimerService.start(this@PomodoroApplication) }
+            }
+        }
         // Kayıtlı süreler değiştikçe sayaca iletilir
         appScope.launch {
             settingsRepository.settings

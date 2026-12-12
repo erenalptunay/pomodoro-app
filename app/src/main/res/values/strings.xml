@@ -54,4 +54,12 @@
     <string name="sound_on">Sound on</string>
     <string name="sound_off">Muted</string>
     <string name="durations">Durations</string>
+    <string name="channel_running">Running timer</string>
+    <string name="channel_finished">Phase finished</string>
+    <string name="notif_running">Counting down</string>
+    <string name="notif_paused">Paused</string>
+    <string name="notif_focus_done">Focus finished 🍅</string>
+    <string name="notif_focus_done_text">Nice work. Time for a break.</string>
+    <string name="notif_break_done">Break is over</string>
+    <string name="notif_break_done_text">Ready for the next focus?</string>
 </resources>

@@ -54,4 +54,12 @@
     <string name="sound_on">Ses açık</string>
     <string name="sound_off">Sessiz</string>
     <string name="durations">Süreler</string>
+    <string name="channel_running">Çalışan sayaç</string>
+    <string name="channel_finished">Faz bitti</string>
+    <string name="notif_running">Geri sayım sürüyor</string>
+    <string name="notif_paused">Duraklatıldı</string>
+    <string name="notif_focus_done">Odak bitti 🍅</string>
+    <string name="notif_focus_done_text">Güzel iş. Mola zamanı.</string>
+    <string name="notif_break_done">Mola bitti</string>
+    <string name="notif_break_done_text">Sıradaki odağa hazır mısın?</string>
 </resources>
