@@ -13,7 +13,12 @@ import com.example.pomodoro.timer.PomodoroTimer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import com.example.pomodoro.data.settings.AppSettings
+import com.example.pomodoro.sound.SoundPlayer
+import com.example.pomodoro.sound.Sfx
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
@@ -24,10 +29,16 @@ class PomodoroApplication : Application() {
     val settingsRepository by lazy { SettingsRepository(this) }
     val repository by lazy { PomodoroRepository(this, appScope) }
 
+    // Ayarların her an okunabilen son hali
+    val settings by lazy { settingsRepository.settings.stateIn(appScope, SharingStarted.Eagerly, AppSettings()) }
+
+    val sounds by lazy { SoundPlayer(this, settings) }
+
     // Sayaç ekranlar arasında geçerken sıfırlanmasın diye uygulamaya bağlıdır
     val timer by lazy {
         PomodoroTimer(appScope, onFinished = { phase, minutes ->
             if (phase == Phase.FOCUS) repository.recordFocus(minutes)
+            sounds.play(if (phase == Phase.FOCUS) Sfx.FOCUS_DONE else Sfx.BREAK_DONE)
             // Uygulama açık değilse faz bitişi bildirimle haber verilir
             if (visibleActivities == 0) TimerNotifications.notifyFinished(this, phase)
         })
@@ -48,6 +59,7 @@ class PomodoroApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         registerActivityLifecycleCallbacks(visibility)
+        sounds
         TimerNotifications.createChannels(this)
         // Sayaç çalışmaya başlayınca arka plan servisi ve bildirimi açılır
         appScope.launch {

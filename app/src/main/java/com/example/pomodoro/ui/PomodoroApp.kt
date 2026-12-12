@@ -1,5 +1,8 @@
 package com.example.pomodoro.ui
 
+import androidx.compose.ui.platform.LocalContext
+import com.example.pomodoro.PomodoroApplication
+import com.example.pomodoro.sound.Sfx
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -35,6 +38,7 @@ import com.example.pomodoro.ui.timer.TimerScreen
 @Composable
 fun PomodoroApp() {
     val navController = rememberNavController()
+    val sounds = (LocalContext.current.applicationContext as PomodoroApplication).sounds
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
     val selected = if (currentDestination == null) {
@@ -57,7 +61,10 @@ fun PomodoroApp() {
             ) {
                 FloatingNavBar(
                     selected = selected,
-                    onSelect = { navController.navigateToTopLevel(it) },
+                    onSelect = {
+                        if (it != selected) sounds.play(Sfx.NAV)
+                        navController.navigateToTopLevel(it)
+                    },
                 )
             }
         },

@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.pomodoro.PomodoroApplication
 import com.example.pomodoro.data.Task
 import com.example.pomodoro.data.settings.AppSettings
+import com.example.pomodoro.sound.Sfx
 import com.example.pomodoro.timer.Phase
 import com.example.pomodoro.timer.TimerState
 import com.example.pomodoro.timer.TimerStatus
@@ -35,8 +36,8 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
         .map { it.activeTask }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), app.repository.data.value.activeTask)
 
-    val settings: StateFlow<AppSettings> = app.settingsRepository.settings
-        .stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
+    val settings: StateFlow<AppSettings> = app.settings
+    private val sounds = app.sounds
 
     // Kesim sürerken başlat düğmesi duraklat gibi görünür
     private val _starting = MutableStateFlow(false)
@@ -66,10 +67,21 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
             cutJob?.isActive == true -> {
                 cutJob?.cancel()
                 _starting.value = false
+                sounds.play(Sfx.PAUSE)
             }
-            current.status == TimerStatus.RUNNING -> timer.pause()
-            !current.inSession && !_armed.value && settings.value.knifeAnimation -> startWithCut()
-            else -> timer.start()
+            current.status == TimerStatus.RUNNING -> {
+                timer.pause()
+                sounds.play(Sfx.PAUSE)
+            }
+            !current.inSession && !_armed.value && settings.value.knifeAnimation -> {
+                sounds.play(Sfx.START)
+                sounds.play(Sfx.CUT)
+                startWithCut()
+            }
+            else -> {
+                sounds.play(if (current.inSession) Sfx.RESUME else Sfx.START)
+                timer.start()
+            }
         }
     }
 
@@ -92,31 +104,45 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun onReset() {
+        sounds.play(Sfx.RESET)
         clearCut()
         timer.reset()
     }
 
     fun onSkip() {
+        sounds.play(Sfx.SKIP)
         clearCut()
         timer.skip()
     }
 
     // Sayaç ayarları panelinden gelen değişiklikler kalıcı kaydedilir
     private val store = app.settingsRepository
-    fun setFocus(v: Int) = save { store.setFocusMinutes(v) }
-    fun setShort(v: Int) = save { store.setShortBreakMinutes(v) }
-    fun setLong(v: Int) = save { store.setLongBreakMinutes(v) }
-    fun setInterval(v: Int) = save { store.setLongBreakInterval(v) }
-    fun setAutoStart(v: Boolean) = save { store.setAutoStartNext(v) }
-    fun setStepSounds(v: Boolean) = save { store.setStepSounds(v) }
-    fun toggleSound() = save { store.setSoundOn(!settings.value.soundOn) }
-    fun resetDurations() = save { store.resetDurations() }
+    fun setFocus(v: Int) = step { store.setFocusMinutes(v) }
+    fun setShort(v: Int) = step { store.setShortBreakMinutes(v) }
+    fun setLong(v: Int) = step { store.setLongBreakMinutes(v) }
+    fun setInterval(v: Int) = step { store.setLongBreakInterval(v) }
+    fun setAutoStart(v: Boolean) = save(Sfx.SWITCH) { store.setAutoStartNext(v) }
+    fun setStepSounds(v: Boolean) = save(Sfx.SWITCH) { store.setStepSounds(v) }
+    fun resetDurations() = save(Sfx.RESET) { store.resetDurations() }
 
-    private fun save(block: suspend () -> Unit) {
+    // Ses açılınca duyulsun diye kayıttan sonra çalar
+    fun toggleSound() {
+        val turnOn = !settings.value.soundOn
+        viewModelScope.launch {
+            store.setSoundOn(turnOn)
+            if (turnOn) sounds.play(Sfx.SWITCH)
+        }
+    }
+
+    private fun step(block: suspend () -> Unit) = save(Sfx.STEP, block)
+
+    private fun save(sfx: Sfx? = null, block: suspend () -> Unit) {
+        sfx?.let(sounds::play)
         viewModelScope.launch { block() }
     }
 
     fun onSelectPhase(phase: Phase) {
+        sounds.play(Sfx.SELECT)
         clearCut()
         timer.selectPhase(phase)
     }
