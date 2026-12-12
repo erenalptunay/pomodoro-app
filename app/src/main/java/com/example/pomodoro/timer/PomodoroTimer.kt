@@ -13,7 +13,7 @@ import kotlinx.coroutines.launch
 // Geri sayımı ve faz döngüsünü yöneten tek doğru kaynak
 class PomodoroTimer(
     private val scope: CoroutineScope,
-    private val config: TimerConfig = TimerConfig(),
+    private var config: TimerConfig = TimerConfig(),
     private val clock: () -> Long = SystemClock::elapsedRealtime,
 ) {
     private val _state = MutableStateFlow(idleState(Phase.FOCUS, completedFocusCount = 0))
@@ -49,6 +49,18 @@ class PomodoroTimer(
     fun skip() {
         tickJob?.cancel()
         moveToNextPhase(focusCompleted = false)
+    }
+
+    // Yeni süreler sadece sayaç hiç başlamamışken hemen uygulanır
+    // Süren ya da duraklatılmış oturum değişmez, yeni süre sıfırlayınca ya da faz bitince gelir
+    fun updateConfig(newConfig: TimerConfig) {
+        if (newConfig == config) return
+        config = newConfig
+        _state.update { current ->
+            val untouched = current.status == TimerStatus.IDLE && current.remainingMillis == current.totalMillis
+            if (untouched) idleState(current.phase, current.completedFocusCount)
+            else current.copy(longBreakInterval = newConfig.longBreakInterval)
+        }
     }
 
     // Kullanıcının seçtiği faza geçer
