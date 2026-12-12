@@ -15,6 +15,7 @@ class PomodoroTimer(
     private val scope: CoroutineScope,
     private var config: TimerConfig = TimerConfig(),
     private val clock: () -> Long = SystemClock::elapsedRealtime,
+    private val onFinished: (phase: Phase, minutes: Int) -> Unit = { _, _ -> },
 ) {
     private val _state = MutableStateFlow(idleState(Phase.FOCUS, completedFocusCount = 0))
     val state: StateFlow<TimerState> = _state.asStateFlow()
@@ -77,7 +78,9 @@ class PomodoroTimer(
         while (true) {
             val remaining = endTime - clock()
             if (remaining <= 0) {
+                val finished = _state.value
                 moveToNextPhase(focusCompleted = true)
+                onFinished(finished.phase, (finished.totalMillis / 60_000L).toInt())
                 return
             }
             _state.update { it.copy(remainingMillis = remaining) }

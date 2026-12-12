@@ -3,7 +3,7 @@ package com.example.pomodoro.ui.timer
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.pomodoro.data.settings.SettingsRepository
+import com.example.pomodoro.PomodoroApplication
 import com.example.pomodoro.timer.Phase
 import com.example.pomodoro.timer.PomodoroTimer
 import com.example.pomodoro.timer.TimerState
@@ -15,8 +15,14 @@ import kotlinx.coroutines.launch
 
 // Ekrandaki olayları PomodoroTimer'a iletip onun state'ini ekrana açar
 class TimerViewModel(application: Application) : AndroidViewModel(application) {
-    private val settingsRepository = SettingsRepository(application)
-    private val timer = PomodoroTimer(viewModelScope)
+    private val app = application as PomodoroApplication
+    private val settingsRepository = app.settingsRepository
+    private val repository = app.repository
+
+    // Biten her odak geçmişe yazılır ve aktif göreve domates eklenir
+    private val timer = PomodoroTimer(viewModelScope, onFinished = { phase, minutes ->
+        if (phase == Phase.FOCUS) repository.recordFocus(minutes)
+    })
 
     val state: StateFlow<TimerState> = timer.state
 
