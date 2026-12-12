@@ -62,4 +62,9 @@
     <string name="notif_focus_done_text">Güzel iş. Mola zamanı.</string>
     <string name="notif_break_done">Mola bitti</string>
     <string name="notif_break_done_text">Sıradaki odağa hazır mısın?</string>
+    <string name="focus_mode">Odak modu</string>
+    <string name="focus_mode_title">Odak moduna geçilsin mi?</string>
+    <string name="focus_mode_message">Ekran tam ekran olur ve sadece kalan süre görünür.\n\nTek dokunuş: süreyi durdurur ya da devam ettirir.\nÇift dokunuş ya da geri tuşu: odak modundan çıkar.</string>
+    <string name="focus_mode_go">Geç</string>
+    <string name="focus_hint">Dokun: durdur / devam · Çift dokun: çık</string>
 </resources>

@@ -62,4 +62,9 @@
     <string name="notif_focus_done_text">Nice work. Time for a break.</string>
     <string name="notif_break_done">Break is over</string>
     <string name="notif_break_done_text">Ready for the next focus?</string>
+    <string name="focus_mode">Focus mode</string>
+    <string name="focus_mode_title">Switch to focus mode?</string>
+    <string name="focus_mode_message">The screen goes full screen and only the time left is shown.\n\nSingle tap: pauses or resumes the timer.\nDouble tap or the back button: leaves focus mode.</string>
+    <string name="focus_mode_go">Go</string>
+    <string name="focus_hint">Tap: pause / resume · Double tap: exit</string>
 </resources>

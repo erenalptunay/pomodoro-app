@@ -134,6 +134,9 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun playFocusIn() = sounds.play(Sfx.FOCUS_IN)
+    fun playFocusOut() = sounds.play(Sfx.FOCUS_OUT)
+
     private fun step(block: suspend () -> Unit) = save(Sfx.STEP, block)
 
     private fun save(sfx: Sfx? = null, block: suspend () -> Unit) {

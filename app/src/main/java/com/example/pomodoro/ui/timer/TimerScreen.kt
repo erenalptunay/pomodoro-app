@@ -86,6 +86,34 @@ fun TimerScreen(
     val cutToken by viewModel.cutToken.collectAsStateWithLifecycle()
 
     var showDurations by rememberSaveable { mutableStateOf(false) }
+    var askFocus by rememberSaveable { mutableStateOf(false) }
+    var focusMode by rememberSaveable { mutableStateOf(false) }
+    if (askFocus) {
+        AlertDialog(
+            onDismissRequest = { askFocus = false },
+            title = { Text(stringResource(R.string.focus_mode_title)) },
+            text = { Text(stringResource(R.string.focus_mode_message)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    askFocus = false
+                    focusMode = true
+                    viewModel.playFocusIn()
+                }) { Text(stringResource(R.string.focus_mode_go)) }
+            },
+            dismissButton = { TextButton(onClick = { askFocus = false }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
+    if (focusMode) {
+        FocusModeOverlay(
+            state = state,
+            big = settings.bigTimer,
+            onToggle = viewModel::onStartPause,
+            onExit = {
+                focusMode = false
+                viewModel.playFocusOut()
+            },
+        )
+    }
     if (showDurations) {
         TimerSettingsSheet(
             settings = settings,
@@ -124,6 +152,7 @@ fun TimerScreen(
         soundOn = settings.soundOn,
         onToggleSound = viewModel::toggleSound,
         onOpenDurations = { showDurations = true },
+        onOpenFocus = { askFocus = true },
         hero = { TomatoHero(state, it, cut = state.inSession || armed, cutAnim = { cutAnim.value }) },
     )
 }
@@ -148,6 +177,7 @@ fun TimerContent(
     soundOn: Boolean = true,
     onToggleSound: () -> Unit = {},
     onOpenDurations: () -> Unit = {},
+    onOpenFocus: () -> Unit = {},
     hero: @Composable (Modifier) -> Unit = { TomatoHero(state, it) },
 ) {
     val phaseColor by animateColorAsState(state.phase.color(), label = "phaseColor")
@@ -186,6 +216,7 @@ fun TimerContent(
             soundOn = soundOn,
             onToggleSound = onToggleSound,
             onOpenDurations = onOpenDurations,
+            onOpenFocus = onOpenFocus,
         )
     }
     val taskCard: @Composable () -> Unit = {
@@ -335,6 +366,7 @@ private fun ControlDock(
     soundOn: Boolean,
     onToggleSound: () -> Unit,
     onOpenDurations: () -> Unit,
+    onOpenFocus: () -> Unit,
 ) {
     Surface(
         modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth(),
@@ -361,6 +393,12 @@ private fun ControlDock(
                     text = stringResource(if (soundOn) R.string.sound_on else R.string.sound_off),
                     selected = !soundOn,
                     onClick = onToggleSound,
+                    modifier = Modifier.weight(1f),
+                )
+                OptionButton(
+                    text = stringResource(R.string.focus_mode),
+                    selected = false,
+                    onClick = onOpenFocus,
                     modifier = Modifier.weight(1f),
                 )
                 OptionButton(
