@@ -1,5 +1,7 @@
 <resources>
-    <string name="nav_timer">Zamanlayıcı</string>
+    <string name="app_name">Pomodoro</string>
+
+    <string name="nav_timer">Sayaç</string>
     <string name="nav_tasks">Görevler</string>
     <string name="nav_stats">İstatistik</string>
     <string name="nav_settings">Ayarlar</string>
@@ -14,7 +16,16 @@
     <string name="timer_skip">Atla</string>
 
     <string name="switch_phase_title">Mod değiştirilsin mi?</string>
-    <string name="switch_phase_message">Devam eden oturum iptal edilecek.</string>
+    <string name="switch_phase_message">Süren oturum iptal edilecek.</string>
     <string name="switch_phase_confirm">Değiştir</string>
     <string name="cancel">Vazgeç</string>
+
+    <string name="color_tomato">Domates</string>
+    <string name="color_rose">Gül</string>
+    <string name="color_lavender">Lavanta</string>
+    <string name="color_ocean">Okyanus</string>
+    <string name="color_turquoise">Turkuaz</string>
+    <string name="color_forest">Orman</string>
+    <string name="color_mustard">Hardal</string>
+    <string name="color_graphite">Grafit</string>
 </resources>

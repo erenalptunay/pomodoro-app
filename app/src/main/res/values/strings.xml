@@ -19,4 +19,13 @@
     <string name="switch_phase_message">The current session will be cancelled.</string>
     <string name="switch_phase_confirm">Switch</string>
     <string name="cancel">Cancel</string>
+
+    <string name="color_tomato">Tomato</string>
+    <string name="color_rose">Rose</string>
+    <string name="color_lavender">Lavender</string>
+    <string name="color_ocean">Ocean</string>
+    <string name="color_turquoise">Turquoise</string>
+    <string name="color_forest">Forest</string>
+    <string name="color_mustard">Mustard</string>
+    <string name="color_graphite">Graphite</string>
 </resources>
