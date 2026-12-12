@@ -83,7 +83,6 @@ private const val MAX_DRAWN = 10
 fun StatsScreen(
     modifier: Modifier = Modifier,
     viewModel: StatsViewModel = viewModel(),
-    extra: @Composable (AppData, Stats) -> Unit = { _, _ -> },
 ) {
     val data by viewModel.data.collectAsStateWithLifecycle()
     val stats = remember(data) { StatsCalculator.compute(data) }
@@ -113,7 +112,7 @@ fun StatsScreen(
                 }
             }
             item { GardenCard(data, onNav = { viewModel.play(Sfx.NAV) }) }
-            item { extra(data, stats) }
+            item { BadgesSection(data, stats, onTap = { viewModel.play(Sfx.TAP) }) }
         } else {
             item { ReportTiles(stats) }
             item { WeekChart(stats.last7) }
