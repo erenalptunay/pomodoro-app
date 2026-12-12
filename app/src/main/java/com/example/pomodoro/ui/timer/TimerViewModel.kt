@@ -4,37 +4,29 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.pomodoro.PomodoroApplication
+import com.example.pomodoro.data.Task
+import com.example.pomodoro.data.settings.AppSettings
 import com.example.pomodoro.timer.Phase
-import com.example.pomodoro.timer.PomodoroTimer
 import com.example.pomodoro.timer.TimerState
 import com.example.pomodoro.timer.TimerStatus
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.stateIn
 
-// Ekrandaki olayları PomodoroTimer'a iletip onun state'ini ekrana açar
+// Ekrandaki olayları uygulamanın paylaşılan sayacına iletir
 class TimerViewModel(application: Application) : AndroidViewModel(application) {
     private val app = application as PomodoroApplication
-    private val settingsRepository = app.settingsRepository
-    private val repository = app.repository
-
-    // Biten her odak geçmişe yazılır ve aktif göreve domates eklenir
-    private val timer = PomodoroTimer(viewModelScope, onFinished = { phase, minutes ->
-        if (phase == Phase.FOCUS) repository.recordFocus(minutes)
-    })
+    private val timer = app.timer
 
     val state: StateFlow<TimerState> = timer.state
 
-    init {
-        // Kayıtlı süreler değiştikçe sayaca iletilir
-        viewModelScope.launch {
-            settingsRepository.settings
-                .map { it.toTimerConfig() }
-                .distinctUntilChanged()
-                .collect(timer::updateConfig)
-        }
-    }
+    val activeTask: StateFlow<Task?> = app.repository.data
+        .map { it.activeTask }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), app.repository.data.value.activeTask)
+
+    val settings: StateFlow<AppSettings> = app.settingsRepository.settings
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppSettings())
 
     // Timer çalışıyorsa duraklatır değilse başlatır
     fun onStartPause() {

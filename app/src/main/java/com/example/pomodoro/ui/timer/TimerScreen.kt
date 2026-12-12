@@ -2,7 +2,10 @@ package com.example.pomodoro.ui.timer
 
 import androidx.annotation.StringRes
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -17,17 +20,17 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -37,17 +40,26 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.pomodoro.R
+import com.example.pomodoro.data.Task
 import com.example.pomodoro.timer.Phase
 import com.example.pomodoro.timer.TimerState
 import com.example.pomodoro.timer.TimerStatus
@@ -59,193 +71,283 @@ import com.example.pomodoro.ui.theme.ShortBreakColor
 // ViewModel'deki state'i dinleyip arayüze aktaran ekran
 @Composable
 fun TimerScreen(
+    onOpenTasks: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: TimerViewModel = viewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val activeTask by viewModel.activeTask.collectAsStateWithLifecycle()
+    val settings by viewModel.settings.collectAsStateWithLifecycle()
     TimerContent(
         state = state,
+        activeTask = activeTask,
+        bigTimer = settings.bigTimer,
         onStartPause = viewModel::onStartPause,
         onReset = viewModel::onReset,
         onSkip = viewModel::onSkip,
         onSelectPhase = viewModel::onSelectPhase,
+        onOpenTasks = onOpenTasks,
         modifier = modifier,
     )
 }
+
+// Onay istenen işlemler
+private enum class PendingAction { RESET, SKIP }
 
 // Sadece aldığı state ile çizilen ViewModel'den bağımsız timer arayüzü
 @Composable
 fun TimerContent(
     state: TimerState,
+    activeTask: Task?,
+    bigTimer: Boolean,
     onStartPause: () -> Unit,
     onReset: () -> Unit,
     onSkip: () -> Unit,
     onSelectPhase: (Phase) -> Unit,
+    onOpenTasks: () -> Unit,
     modifier: Modifier = Modifier,
+    hero: @Composable (Modifier) -> Unit = { ProgressHero(state, it) },
 ) {
     val phaseColor by animateColorAsState(state.phase.color(), label = "phaseColor")
     var pendingPhase by rememberSaveable { mutableStateOf<Phase?>(null) }
+    var pendingAction by rememberSaveable { mutableStateOf<PendingAction?>(null) }
 
-    // Oturum devam ederken başka moda basılırsa önce onay istenir
+    // Oturum sürerken mod değişimi sıfırlama ve atlama önce onay ister
     val onPhaseClick: (Phase) -> Unit = { phase ->
         when {
             phase == state.phase -> Unit
-            state.status == TimerStatus.IDLE -> onSelectPhase(phase)
+            !state.inSession -> onSelectPhase(phase)
             else -> pendingPhase = phase
         }
     }
-    val ringModifier = Modifier
-        .sizeIn(maxWidth = 300.dp, maxHeight = 300.dp)
-        .aspectRatio(1f)
+    val onResetClick = { if (state.inSession) pendingAction = PendingAction.RESET }
+    val onSkipClick = { if (state.inSession) pendingAction = PendingAction.SKIP else onSkip() }
 
-    // Ekran yatay ise halka solda kontroller sağda dizilir
+    val timeBlock: @Composable () -> Unit = {
+        TimeText(state = state, color = phaseColor, big = bigTimer)
+    }
+    val dock: @Composable () -> Unit = {
+        ControlDock(
+            state = state,
+            color = phaseColor,
+            onPhaseClick = onPhaseClick,
+            onReset = onResetClick,
+            onStartPause = onStartPause,
+            onSkip = onSkipClick,
+        )
+    }
+    val taskCard: @Composable () -> Unit = {
+        ActiveTaskCard(task = activeTask, state = state, color = phaseColor, onClick = onOpenTasks)
+    }
+
+    // Ekran yatay ise domates solda kontroller sağda dizilir
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         if (maxWidth > maxHeight) {
             Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 24.dp, vertical = 16.dp),
+                modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight(),
-                    contentAlignment = Alignment.Center,
+                Column(
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
                 ) {
-                    TimerRing(state = state, color = phaseColor, modifier = ringModifier)
+                    hero(Modifier.weight(1f, fill = false).aspectRatio(1f))
+                    timeBlock()
                 }
                 Column(
                     modifier = Modifier.weight(1f),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(24.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    PhaseSelector(selected = state.phase, color = phaseColor, onSelect = onPhaseClick)
-                    CycleDots(state.completedFocusCount, state.longBreakInterval, phaseColor)
-                    TimerControls(
-                        isRunning = state.status == TimerStatus.RUNNING,
-                        color = phaseColor,
-                        onReset = onReset,
-                        onStartPause = onStartPause,
-                        onSkip = onSkip,
-                    )
+                    dock()
+                    taskCard()
                 }
             }
         } else {
             Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 24.dp, vertical = 16.dp),
+                modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                PhaseSelector(selected = state.phase, color = phaseColor, onSelect = onPhaseClick)
-                Spacer(Modifier.weight(1f))
-                TimerRing(
-                    state = state,
-                    color = phaseColor,
-                    modifier = Modifier
-                        .weight(4f, fill = false)
-                        .then(ringModifier),
-                )
-                Spacer(Modifier.height(24.dp))
-                CycleDots(state.completedFocusCount, state.longBreakInterval, phaseColor)
-                Spacer(Modifier.weight(1f))
-                TimerControls(
-                    isRunning = state.status == TimerStatus.RUNNING,
-                    color = phaseColor,
-                    onReset = onReset,
-                    onStartPause = onStartPause,
-                    onSkip = onSkip,
-                )
+                // Domates kalan bütün yeri kaplar, alttaki kontroller başparmağa yakındır
+                Box(
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    hero(Modifier.sizeIn(maxWidth = 340.dp, maxHeight = 340.dp).aspectRatio(1f))
+                }
+                timeBlock()
+                Spacer(Modifier.height(10.dp))
+                dock()
+                Spacer(Modifier.height(10.dp))
+                taskCard()
             }
         }
     }
 
-    // Mod değişimini onaylatan diyalog
     pendingPhase?.let { phase ->
-        AlertDialog(
-            onDismissRequest = { pendingPhase = null },
-            title = { Text(stringResource(R.string.switch_phase_title)) },
-            text = { Text(stringResource(R.string.switch_phase_message)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    onSelectPhase(phase)
-                    pendingPhase = null
-                }) { Text(stringResource(R.string.switch_phase_confirm)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingPhase = null }) { Text(stringResource(R.string.cancel)) }
-            },
+        ConfirmDialog(
+            title = stringResource(R.string.switch_phase_title),
+            message = stringResource(R.string.switch_phase_message),
+            confirm = stringResource(R.string.switch_phase_confirm),
+            onConfirm = { onSelectPhase(phase) },
+            onDismiss = { pendingPhase = null },
+        )
+    }
+    when (pendingAction) {
+        PendingAction.RESET -> ConfirmDialog(
+            title = stringResource(R.string.reset_title),
+            message = stringResource(R.string.reset_message),
+            confirm = stringResource(R.string.timer_reset),
+            onConfirm = onReset,
+            onDismiss = { pendingAction = null },
+        )
+        PendingAction.SKIP -> ConfirmDialog(
+            title = stringResource(if (state.phase == Phase.FOCUS) R.string.skip_focus_title else R.string.skip_break_title),
+            message = stringResource(if (state.phase == Phase.FOCUS) R.string.skip_focus_message else R.string.skip_break_message),
+            confirm = stringResource(R.string.timer_skip),
+            onConfirm = onSkip,
+            onDismiss = { pendingAction = null },
+        )
+        null -> Unit
+    }
+}
+
+// Onaylanınca işlemi yapıp kapanan küçük pencere
+@Composable
+private fun ConfirmDialog(
+    title: String,
+    message: String,
+    confirm: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = { Text(message) },
+        confirmButton = {
+            TextButton(onClick = {
+                onConfirm()
+                onDismiss()
+            }) { Text(confirm) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+// Domates çizilene kadar kalan süreyi gösteren ilerleme halkası
+@Composable
+private fun ProgressHero(state: TimerState, modifier: Modifier = Modifier) {
+    val color = state.phase.color()
+    CircularProgressIndicator(
+        progress = { state.progress },
+        modifier = modifier.padding(24.dp),
+        color = color,
+        trackColor = color.copy(alpha = 0.15f),
+        strokeWidth = 12.dp,
+        strokeCap = StrokeCap.Round,
+        gapSize = 0.dp,
+    )
+}
+
+// Kalın süre yazısı ve altında faz renginde faz adı
+@Composable
+private fun TimeText(state: TimerState, color: Color, big: Boolean) {
+    val text = formatTime(state.remainingMillis)
+    val size = when {
+        big && text.length > 5 -> 76.sp
+        big -> 96.sp
+        text.length > 5 -> 52.sp
+        else -> 64.sp
+    }
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            text = text,
+            fontSize = size,
+            fontWeight = FontWeight.ExtraBold,
+            letterSpacing = (-1).sp,
+            style = MaterialTheme.typography.displayLarge.copy(fontFeatureSettings = "tnum"),
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+        )
+        Text(
+            text = stringResource(state.phase.labelRes()),
+            color = color,
+            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.titleSmall,
+            modifier = Modifier
+                .clip(CircleShape)
+                .background(color.copy(alpha = 0.16f))
+                .padding(horizontal = 12.dp, vertical = 4.dp),
         )
     }
 }
 
-// Odak kısa mola ve uzun mola arasında seçim yapılan üst bar
+// Faz seçimi ve başlat satırını tek panelde toplar
 @Composable
-private fun PhaseSelector(
-    selected: Phase,
-    color: Color,
-    onSelect: (Phase) -> Unit,
-) {
-    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-        Phase.entries.forEachIndexed { index, phase ->
-            SegmentedButton(
-                selected = phase == selected,
-                onClick = { onSelect(phase) },
-                shape = SegmentedButtonDefaults.itemShape(index, Phase.entries.size),
-                colors = SegmentedButtonDefaults.colors(activeContainerColor = color.copy(alpha = 0.2f)),
-                icon = {},
-            ) {
-                Text(stringResource(phase.labelRes()), maxLines = 1)
-            }
-        }
-    }
-}
-
-// Kalan süreyi gösteren halka ve ortasındaki süre yazısı
-@Composable
-private fun TimerRing(
+private fun ControlDock(
     state: TimerState,
     color: Color,
-    modifier: Modifier = Modifier,
+    onPhaseClick: (Phase) -> Unit,
+    onReset: () -> Unit,
+    onStartPause: () -> Unit,
+    onSkip: () -> Unit,
 ) {
-    Box(modifier = modifier, contentAlignment = Alignment.Center) {
-        CircularProgressIndicator(
-            progress = { state.remainingFraction },
-            modifier = Modifier.fillMaxSize(),
-            color = color,
-            trackColor = color.copy(alpha = 0.15f),
-            strokeWidth = 14.dp,
-            strokeCap = StrokeCap.Round,
-            gapSize = 0.dp,
-        )
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                text = formatTime(state.remainingMillis),
-                style = MaterialTheme.typography.displayLarge.copy(
-                    fontWeight = FontWeight.Medium,
-                    fontFeatureSettings = "tnum",
-                ),
-            )
-            Text(
-                text = stringResource(state.phase.labelRes()),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+    Surface(
+        modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth(),
+        shape = RoundedCornerShape(28.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            PhaseSelector(selected = state.phase, onSelect = onPhaseClick)
+            TimerControls(
+                isRunning = state.status == TimerStatus.RUNNING,
+                canReset = state.inSession,
+                color = color,
+                onReset = onReset,
+                onStartPause = onStartPause,
+                onSkip = onSkip,
             )
         }
     }
 }
 
-// Uzun molaya kadar tamamlanan odak sayısını noktalarla gösterir
+// Odak kısa mola ve uzun mola eşit genişlikte üç seçenek
 @Composable
-private fun CycleDots(completed: Int, total: Int, color: Color) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        repeat(total) { index ->
-            Box(
+private fun PhaseSelector(selected: Phase, onSelect: (Phase) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(CircleShape)
+            .background(colors.surfaceContainerHigh)
+            .padding(4.dp),
+    ) {
+        Phase.entries.forEach { phase ->
+            val isSelected = phase == selected
+            val background by animateColorAsState(
+                if (isSelected) colors.surfaceContainerLowest else Color.Transparent,
+                label = "phaseBackground",
+            )
+            Text(
+                text = stringResource(phase.labelRes()),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                color = if (isSelected) colors.onSurface else colors.onSurfaceVariant,
+                style = MaterialTheme.typography.labelLarge,
                 modifier = Modifier
-                    .size(10.dp)
+                    .weight(1f)
                     .clip(CircleShape)
-                    .background(if (index < completed) color else color.copy(alpha = 0.2f)),
+                    .background(background)
+                    .clickable { onSelect(phase) }
+                    .padding(vertical = 10.dp),
+                textAlign = TextAlign.Center,
             )
         }
     }
@@ -255,16 +357,22 @@ private fun CycleDots(completed: Int, total: Int, color: Color) {
 @Composable
 private fun TimerControls(
     isRunning: Boolean,
+    canReset: Boolean,
     color: Color,
     onReset: () -> Unit,
     onStartPause: () -> Unit,
     onSkip: () -> Unit,
 ) {
+    val resetAlpha by animateFloatAsState(if (canReset) 1f else 0.35f, label = "resetAlpha")
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(32.dp),
+        horizontalArrangement = Arrangement.spacedBy(28.dp),
     ) {
-        IconButton(onClick = onReset) {
+        FilledTonalIconButton(
+            onClick = onReset,
+            enabled = canReset,
+            modifier = Modifier.size(52.dp).alpha(resetAlpha),
+        ) {
             Icon(
                 painter = painterResource(R.drawable.ic_arrow_counter_clockwise),
                 contentDescription = stringResource(R.string.timer_reset),
@@ -272,19 +380,16 @@ private fun TimerControls(
         }
         FilledIconButton(
             onClick = onStartPause,
-            modifier = Modifier.size(80.dp),
-            colors = IconButtonDefaults.filledIconButtonColors(
-                containerColor = color,
-                contentColor = Color.White,
-            ),
+            modifier = Modifier.size(76.dp),
+            colors = IconButtonDefaults.filledIconButtonColors(containerColor = color, contentColor = Color.White),
         ) {
             Icon(
                 painter = painterResource(if (isRunning) R.drawable.ic_pause_fill else R.drawable.ic_play_fill),
                 contentDescription = stringResource(if (isRunning) R.string.timer_pause else R.string.timer_start),
-                modifier = Modifier.size(36.dp),
+                modifier = Modifier.size(34.dp),
             )
         }
-        IconButton(onClick = onSkip) {
+        FilledTonalIconButton(onClick = onSkip, modifier = Modifier.size(52.dp)) {
             Icon(
                 painter = painterResource(R.drawable.ic_skip_forward),
                 contentDescription = stringResource(R.string.timer_skip),
@@ -293,31 +398,106 @@ private fun TimerControls(
     }
 }
 
-// Milisaniyeyi yukarı yuvarlayıp dakika:saniye yazısına çevirir
-private fun formatTime(millis: Long): String {
+// Seçili görevi ya da görev seçme çağrısını ve tur noktalarını gösterir
+@Composable
+private fun ActiveTaskCard(task: Task?, state: TimerState, color: Color, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(20.dp)
+    val base = Modifier.widthIn(max = 420.dp).fillMaxWidth().clip(shape)
+    val styled = if (task == null) {
+        base.drawBehind {
+            drawRoundRect(
+                color = color,
+                style = Stroke(width = 2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 10f))),
+                cornerRadius = CornerRadius(20.dp.toPx()),
+            )
+        }
+    } else {
+        base.background(colors.primaryContainer).border(2.dp, color.copy(alpha = 0.5f), shape)
+    }
+    Row(
+        modifier = styled.clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(
+            modifier = Modifier.size(34.dp).clip(CircleShape).background(color),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(if (task == null) "+" else "🍅", color = Color.White, fontWeight = FontWeight.Bold)
+        }
+        Column(Modifier.weight(1f)) {
+            if (task == null) {
+                Text(stringResource(R.string.task_pick), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(R.string.task_pick_hint), color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            } else {
+                Text(stringResource(R.string.task_now), color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+                Text(
+                    task.title,
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        if (task != null) {
+            Text("${task.pomodoros}/${task.estimate}", fontWeight = FontWeight.Bold, color = color)
+        }
+        Column(horizontalAlignment = Alignment.End) {
+            CycleDots(state.completedFocusCount, state.longBreakInterval, color)
+            Text(
+                stringResource(R.string.round_of, (state.completedFocusCount % state.longBreakInterval) + 1, state.longBreakInterval),
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+// Uzun molaya kadar tamamlanan odak sayısını noktalarla gösterir
+@Composable
+private fun CycleDots(completed: Int, total: Int, color: Color) {
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        repeat(total) { index ->
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .clip(CircleShape)
+                    .background(if (index < completed) color else color.copy(alpha = 0.22f)),
+            )
+        }
+    }
+}
+
+// Bir saatin altında dakika:saniye, üstünde saat:dakika:saniye yazar
+fun formatTime(millis: Long): String {
     val totalSeconds = (millis + 999) / 1000
-    val minutes = (totalSeconds / 60).toString().padStart(2, '0')
-    val seconds = (totalSeconds % 60).toString().padStart(2, '0')
-    return "$minutes:$seconds"
+    val hours = totalSeconds / 3600
+    val minutes = (totalSeconds % 3600) / 60
+    val seconds = totalSeconds % 60
+    val mm = minutes.toString().padStart(2, '0')
+    val ss = seconds.toString().padStart(2, '0')
+    return if (hours > 0) "$hours:$mm:$ss" else "$mm:$ss"
 }
 
 // Fazın ekranda görünen adı
 @StringRes
-private fun Phase.labelRes(): Int = when (this) {
+fun Phase.labelRes(): Int = when (this) {
     Phase.FOCUS -> R.string.phase_focus
     Phase.SHORT_BREAK -> R.string.phase_short_break
     Phase.LONG_BREAK -> R.string.phase_long_break
 }
 
-// Fazın halka ve butonlarda kullanılan rengi
-private fun Phase.color(): Color = when (this) {
+// Fazın domates ve butonlarda kullanılan rengi
+fun Phase.color(): Color = when (this) {
     Phase.FOCUS -> FocusColor
     Phase.SHORT_BREAK -> ShortBreakColor
     Phase.LONG_BREAK -> LongBreakColor
 }
 
 // Android Studio önizlemesi için örnek bir çalışan odak state'i
-@Preview(showBackground = true)
+@Preview(showBackground = true, heightDp = 760)
 @Composable
 private fun TimerContentPreview() {
     PomodoroTheme {
@@ -330,10 +510,13 @@ private fun TimerContentPreview() {
                 completedFocusCount = 2,
                 longBreakInterval = 4,
             ),
+            activeTask = Task(id = 1, title = "Rapor yaz", estimate = 3, pomodoros = 1),
+            bigTimer = false,
             onStartPause = {},
             onReset = {},
             onSkip = {},
             onSelectPhase = {},
+            onOpenTasks = {},
         )
     }
 }

@@ -17,4 +17,11 @@ data class TimerState(
 ) {
     val remainingFraction: Float
         get() = if (totalMillis > 0) remainingMillis.toFloat() / totalMillis else 0f
+
+    // Biten kısmın oranı, ilerleme halkası ve yüzde için
+    val progress: Float get() = 1f - remainingFraction
+
+    // Sayaç başlamış ya da duraklatılmışsa kaybedilecek bir oturum vardır
+    val inSession: Boolean
+        get() = status != TimerStatus.IDLE || remainingMillis < totalMillis
 }

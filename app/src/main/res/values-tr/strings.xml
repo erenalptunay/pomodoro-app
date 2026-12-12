@@ -28,4 +28,15 @@
     <string name="color_forest">Orman</string>
     <string name="color_mustard">Hardal</string>
     <string name="color_graphite">Grafit</string>
+
+    <string name="reset_title">Sayaç sıfırlansın mı?</string>
+    <string name="reset_message">Süre baştan başlar, şu ana kadar geçen süre kaybolur.</string>
+    <string name="skip_focus_title">Odak atlansın mı?</string>
+    <string name="skip_focus_message">Bu odak yarıda kalır ve domates sayılmaz. Sıradaki molaya geçilir.</string>
+    <string name="skip_break_title">Mola atlansın mı?</string>
+    <string name="skip_break_message">Mola erken biter ve odağa geçilir.</string>
+    <string name="task_pick">Görev seç</string>
+    <string name="task_pick_hint">Hangi işe odaklanıyorsun?</string>
+    <string name="task_now">Şu an</string>
+    <string name="round_of">Tur %1$d/%2$d</string>
 </resources>

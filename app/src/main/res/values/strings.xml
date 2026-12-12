@@ -28,4 +28,15 @@
     <string name="color_forest">Forest</string>
     <string name="color_mustard">Mustard</string>
     <string name="color_graphite">Graphite</string>
+
+    <string name="reset_title">Reset the timer?</string>
+    <string name="reset_message">The timer starts over and the time spent so far is lost.</string>
+    <string name="skip_focus_title">Skip this focus?</string>
+    <string name="skip_focus_message">This focus is left unfinished and does not count. The next break starts.</string>
+    <string name="skip_break_title">Skip this break?</string>
+    <string name="skip_break_message">The break ends early and focus starts.</string>
+    <string name="task_pick">Pick a task</string>
+    <string name="task_pick_hint">What are you focusing on?</string>
+    <string name="task_now">Now</string>
+    <string name="round_of">Round %1$d/%2$d</string>
 </resources>

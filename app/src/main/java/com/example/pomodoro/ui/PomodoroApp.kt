@@ -68,7 +68,9 @@ fun PomodoroApp() {
             startDestination = TimerRoute,
             modifier = Modifier.padding(innerPadding),
         ) {
-            composable<TimerRoute> { TimerScreen() }
+            composable<TimerRoute> {
+                TimerScreen(onOpenTasks = { navController.navigateToTopLevel(TopLevelDestination.TASKS) })
+            }
             composable<TasksRoute> { TasksScreen() }
             composable<StatsRoute> { StatsScreen() }
             composable<SettingsRoute> { SettingsScreen() }
