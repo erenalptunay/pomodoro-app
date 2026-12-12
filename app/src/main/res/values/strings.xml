@@ -60,8 +60,6 @@
     <string name="durations">Durations</string>
     <string name="channel_running">Running timer</string>
     <string name="channel_finished">Phase finished</string>
-    <string name="notif_running">Counting down</string>
-    <string name="notif_paused">Paused</string>
     <string name="notif_ends">⏰ Ends at %1$s</string>
     <string name="notif_paused_left">⏸ Paused · %1$s left</string>
     <string name="notif_task">📝 %1$s · 🍅 %2$d/%3$d</string>
