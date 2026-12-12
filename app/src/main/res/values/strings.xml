@@ -108,4 +108,34 @@
     <string name="label_task_count">%1$d tasks</string>
     <string name="delete_label_title">Delete this label?</string>
     <string name="delete_label_message">“%1$s” will be deleted and its tasks lose the label.</string>
+    <string name="stats_title">Statistics</string>
+    <string name="view_garden">🌱 Garden</string>
+    <string name="view_report">📊 Report</string>
+    <string name="stat_today">Today</string>
+    <string name="stat_streak">Streak</string>
+    <string name="stat_harvest">Harvested</string>
+    <string name="stat_week">Last 7 days</string>
+    <string name="stat_total">Total focus</string>
+    <string name="this_week">This week</string>
+    <string name="last_week">Last week</string>
+    <string name="week_total">%1$d tomatoes · %2$s hours</string>
+    <string name="legend_tomato">One finished pomodoro</string>
+    <string name="legend_sprout">No pomodoro that day</string>
+    <string name="legend_more">More than %1$d a day is written as a number, e.g. 13 = 10 drawn +3</string>
+    <string name="longest_streak">Longest: %1$d</string>
+    <string name="hours_minutes">%1$d h %2$d min</string>
+    <string name="minutes_only">%1$d min</string>
+    <string name="last_7_days">Last 7 days</string>
+    <string name="summary">Summary</string>
+    <string name="sum_empty">No tomatoes in the last 7 days yet. Start a focus and your garden grows.</string>
+    <string name="sum_week">You picked %1$d tomatoes in the last 7 days and focused for %2$s.</string>
+    <string name="sum_best_day">Your best day was %1$s with %2$d tomatoes.</string>
+    <string name="sum_hour">You work most between %1$s and %2$s.</string>
+    <string name="sum_average">On the days you worked you averaged %1$s tomatoes (%2$d days in the last 7).</string>
+    <string name="sum_streak">You have worked %1$d days in a row, your longest streak is %2$d days.</string>
+    <string name="sum_tasks">You have harvested %1$d tasks so far and %2$d are growing.</string>
+    <string name="by_task">By task</string>
+    <string name="clear_stats">Reset statistics</string>
+    <string name="clear_stats_title">Reset statistics?</string>
+    <string name="clear_stats_message">The tomatoes in your garden, your streak and your badges are deleted. Your tasks stay.</string>
 </resources>

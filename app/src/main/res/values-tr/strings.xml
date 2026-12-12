@@ -108,4 +108,34 @@
     <string name="label_task_count">%1$d görev</string>
     <string name="delete_label_title">Etiket silinsin mi?</string>
     <string name="delete_label_message">“%1$s” silinecek, görevleri etiketsiz kalır.</string>
+    <string name="stats_title">İstatistik</string>
+    <string name="view_garden">🌱 Bahçe</string>
+    <string name="view_report">📊 Rapor</string>
+    <string name="stat_today">Bugün</string>
+    <string name="stat_streak">Seri</string>
+    <string name="stat_harvest">Hasat</string>
+    <string name="stat_week">Son 7 gün</string>
+    <string name="stat_total">Toplam odak</string>
+    <string name="this_week">Bu hafta</string>
+    <string name="last_week">Geçen hafta</string>
+    <string name="week_total">%1$d domates · %2$s saat</string>
+    <string name="legend_tomato">Biten bir pomodoro</string>
+    <string name="legend_sprout">O gün hiç pomodoro yapılmamış</string>
+    <string name="legend_more">Günde %1$d domatesten fazlası sayıyla yazılır, örn. 13 = 10 çizim +3</string>
+    <string name="longest_streak">En uzun: %1$d</string>
+    <string name="hours_minutes">%1$d sa %2$d dk</string>
+    <string name="minutes_only">%1$d dk</string>
+    <string name="last_7_days">Son 7 gün</string>
+    <string name="summary">Özet</string>
+    <string name="sum_empty">Son 7 günde henüz domates yok. Bir odak başlat, bahçen büyüsün.</string>
+    <string name="sum_week">Son 7 günde %1$d domates topladın, toplam %2$s odaklandın.</string>
+    <string name="sum_best_day">En verimli günün %1$s, o gün %2$d domates.</string>
+    <string name="sum_hour">En çok %1$s – %2$s arasında çalışıyorsun.</string>
+    <string name="sum_average">Çalıştığın günlerde ortalama %1$s domates (son 7 günde %2$d gün).</string>
+    <string name="sum_streak">%1$d gündür aralıksız çalışıyorsun, en uzun serin %2$d gün.</string>
+    <string name="sum_tasks">Şimdiye kadar %1$d görev hasat ettin, %2$d görev büyüyor.</string>
+    <string name="by_task">Görevlere göre</string>
+    <string name="clear_stats">İstatistikleri sıfırla</string>
+    <string name="clear_stats_title">İstatistikler sıfırlansın mı?</string>
+    <string name="clear_stats_message">Bahçedeki domatesler, seri ve rozetler silinir. Görevlerin kalır.</string>
 </resources>
