@@ -1,5 +1,6 @@
 package com.example.pomodoro.sound
 
+import kotlin.math.pow
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.SoundPool
@@ -33,12 +34,13 @@ enum class Sfx(val res: Int, val gain: Float, val isButton: Boolean = true, val 
 }
 
 // Sesleri bir kez yükleyip ayarlara göre çalar
+// Medya sesinden çalar: telefon sessizdeyken de duyulur ve ses tuşlarıyla ayarlanır
 class SoundPlayer(context: Context, private val settings: StateFlow<AppSettings>) {
     private val pool = SoundPool.Builder()
         .setMaxStreams(6)
         .setAudioAttributes(
             AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                .setUsage(AudioAttributes.USAGE_MEDIA)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                 .build(),
         )
@@ -48,7 +50,7 @@ class SoundPlayer(context: Context, private val settings: StateFlow<AppSettings>
     private val handler = Handler(Looper.getMainLooper())
 
     // Başlat, durdur ve kesim sesleri üst üste binmesin diye çalanlar tutulur
-    private val controlStreams = mutableListOf<Int>()
+    private val controlStreams = mutableMapOf<Int, Float>()
     private val pending = Any()
 
     // Ses kapalıysa hiçbir şey çalmaz, düğme sesleri kapalıysa sadece başlangıç ve bitiş sesleri çalar
@@ -57,26 +59,50 @@ class SoundPlayer(context: Context, private val settings: StateFlow<AppSettings>
         if (!s.soundOn) return
         if (sfx.isButton && !s.buttonSounds) return
         if (sfx == Sfx.STEP && !s.stepSounds) return
-        val volume = s.volume / 100f * sfx.gain * 2f
+        // Düzeyler HTML ile aynı: dolu sesler telefon hoparlöründe çatlamasın
+        val volume = loudness(s.volume) * sfx.gain
         if (volume <= 0f) return
         // Yeni bir başlat ya da durdur sesi öncekini hemen susturur
         if (sfx.isControl && delayMillis == 0L) {
             handler.removeCallbacksAndMessages(pending)
-            controlStreams.forEach(pool::stop)
+            controlStreams.forEach { (stream, v) -> fadeOut(stream, v) }
             controlStreams.clear()
         }
         val fire = Runnable {
             ids[sfx]?.let {
-                val stream = pool.play(it, volume.coerceAtMost(1f), volume.coerceAtMost(1f), 1, 0, 1f)
-                if (sfx.isControl && stream != 0) controlStreams += stream
+                val stream = pool.play(it, volume, volume, 1, 0, 1f)
+                if (sfx.isControl && stream != 0) controlStreams[stream] = volume
             }
         }
         if (delayMillis > 0) handler.postAtTime(fire, pending, android.os.SystemClock.uptimeMillis() + delayMillis) else fire.run()
     }
 
+    // Çalan sesi birden kesmek pıt diye ses çıkarır, bu yüzden 80 ms içinde kısılarak susar
+    private fun fadeOut(stream: Int, volume: Float) {
+        val steps = 4
+        for (i in 1..steps) {
+            handler.postDelayed({
+                if (i == steps) {
+                    pool.stop(stream)
+                } else {
+                    val v = volume * (1f - i.toFloat() / steps)
+                    pool.setVolume(stream, v, v)
+                }
+            }, i * 20L)
+        }
+    }
+
     // Ses düzeyi ayarlanırken düzeyi duyurmak için ayarlardan bağımsız çalar
     fun preview(volumePercent: Int) {
-        val volume = (volumePercent / 100f * Sfx.START.gain * 2f).coerceAtMost(1f)
+        val volume = loudness(volumePercent) * Sfx.START.gain
         ids[Sfx.START]?.let { pool.play(it, volume, volume, 1, 0, 1f) }
+    }
+
+    // Kulak sesi logaritmik duyar, bu yüzden yüzde desibele çevrilir
+    // %100 tam düzey, %50 yaklaşık dörtte biri, %1 neredeyse sessiz
+    private fun loudness(percent: Int): Float {
+        if (percent <= 0) return 0f
+        val db = 40f * (percent.coerceAtMost(100) / 100f - 1f)
+        return 10f.pow(db / 20f)
     }
 }
