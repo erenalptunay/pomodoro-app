@@ -1,5 +1,8 @@
 package com.example.pomodoro.ui.settings
 
+import com.example.pomodoro.data.settings.AppLanguage
+import androidx.compose.ui.platform.LocalContext
+import android.app.Activity
 import android.app.Application
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -67,12 +70,17 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun setThemeMode(v: ThemeMode) = edit { repo.setThemeMode(v) }
+    fun setLanguage(activity: Activity, code: String) {
+        app.sounds.play(Sfx.SELECT)
+        AppLanguage.set(activity, code)
+    }
     fun setThemeColor(v: Int) = edit { repo.setThemeColor(v) }
     fun setAccentColor(v: Int) = edit { repo.setAccentColor(v) }
     fun setFontScale(v: Int) = edit { repo.setFontScale(v) }
     fun setBigTimer(v: Boolean) = edit(Sfx.SWITCH) { repo.setBigTimer(v) }
     fun setKnife(v: Boolean) = edit(Sfx.SWITCH) { repo.setKnifeAnimation(v) }
     fun setFastMode(v: Boolean) = edit(Sfx.SWITCH) { repo.setFastMode(v) }
+    fun setNotifications(v: Boolean) = edit(Sfx.SWITCH) { repo.setNotifications(v) }
     fun setButtonSounds(v: Boolean) = edit(Sfx.SWITCH) { repo.setButtonSounds(v) }
     fun setSoundOn(v: Boolean) = edit(Sfx.SWITCH) { repo.setSoundOn(v) }
 
@@ -106,6 +114,15 @@ fun SettingsScreen(modifier: Modifier = Modifier, viewModel: SettingsViewModel =
 
         item {
             Card(stringResource(R.string.appearance)) {
+                // Dil adları her dilde kendi yazılışıyla görünür
+                val activity = LocalContext.current as Activity
+                val language = remember { AppLanguage.get(activity) }
+                Label(stringResource(R.string.language))
+                Segmented(
+                    options = listOf(AppLanguage.TURKISH to "Türkçe", AppLanguage.ENGLISH to "English"),
+                    selected = language,
+                    onPick = { if (it != language) viewModel.setLanguage(activity, it) },
+                )
                 Label(stringResource(R.string.theme))
                 Segmented(
                     options = listOf(
@@ -157,6 +174,7 @@ fun SettingsScreen(modifier: Modifier = Modifier, viewModel: SettingsViewModel =
 
         item {
             Card(stringResource(R.string.behaviour)) {
+                Toggle(stringResource(R.string.notifications), stringResource(R.string.notifications_hint), s.notifications, viewModel::setNotifications)
                 Toggle(stringResource(R.string.fast_mode), stringResource(R.string.fast_mode_hint), s.fastMode, viewModel::setFastMode)
             }
         }

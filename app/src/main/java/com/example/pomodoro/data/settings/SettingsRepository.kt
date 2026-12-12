@@ -58,6 +58,8 @@ class SettingsRepository(context: Context) {
 
     suspend fun setFastMode(value: Boolean) = setBoolean(Keys.FAST_MODE, value)
 
+    suspend fun setNotifications(value: Boolean) = setBoolean(Keys.NOTIFICATIONS, value)
+
     // Süreleri 25 / 5 / 15 ve 4 tura döndürür
     suspend fun resetDurations() = store.edit {
         it.remove(Keys.FOCUS)
@@ -95,6 +97,7 @@ class SettingsRepository(context: Context) {
             bigTimer = this[Keys.BIG_TIMER] ?: defaults.bigTimer,
             knifeAnimation = this[Keys.KNIFE_ANIMATION] ?: defaults.knifeAnimation,
             fastMode = this[Keys.FAST_MODE] ?: defaults.fastMode,
+            notifications = this[Keys.NOTIFICATIONS] ?: defaults.notifications,
         )
     }
 
@@ -115,5 +118,6 @@ class SettingsRepository(context: Context) {
         val BIG_TIMER = booleanPreferencesKey("big_timer")
         val KNIFE_ANIMATION = booleanPreferencesKey("knife_animation")
         val FAST_MODE = booleanPreferencesKey("fast_mode")
+        val NOTIFICATIONS = booleanPreferencesKey("notifications")
     }
 }

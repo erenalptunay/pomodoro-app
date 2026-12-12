@@ -62,6 +62,11 @@
     <string name="channel_finished">Phase finished</string>
     <string name="notif_running">Counting down</string>
     <string name="notif_paused">Paused</string>
+    <string name="notif_ends">⏰ Ends at %1$s</string>
+    <string name="notif_paused_left">⏸ Paused · %1$s left</string>
+    <string name="notif_task">📝 %1$s · 🍅 %2$d/%3$d</string>
+    <string name="notif_no_task">📝 No task selected</string>
+    <string name="notif_round">🔁 Round %1$d/%2$d · Today %3$d 🍅</string>
     <string name="notif_focus_done">Focus finished 🍅</string>
     <string name="notif_focus_done_text">Nice work. Time for a break.</string>
     <string name="notif_break_done">Break is over</string>
@@ -144,6 +149,7 @@
     <string name="settings_title">Settings</string>
     <string name="appearance">Appearance</string>
     <string name="theme">Theme</string>
+    <string name="language">Language</string>
     <string name="theme_system">System</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
@@ -153,6 +159,8 @@
     <string name="big_timer">Big timer text</string>
     <string name="big_timer_hint">Makes the remaining time much larger</string>
     <string name="knife_animation">Knife animation</string>
+    <string name="notifications">Notifications</string>
+    <string name="notifications_hint">Shows time left, task and round, and tells you when a phase ends</string>
     <string name="knife_animation_hint">The knife cuts the tomato when you start</string>
     <string name="sounds">Sounds</string>
     <string name="all_sounds">All sounds</string>

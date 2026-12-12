@@ -2,6 +2,8 @@ package com.example.pomodoro
 
 import android.app.Activity
 import android.app.Application
+import android.content.Context
+import com.example.pomodoro.data.settings.AppLanguage
 import android.os.Bundle
 import android.widget.Toast
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,10 +24,16 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 // Bütün ekranların paylaştığı kayıt ve sayaç nesneleri uygulama açılınca bir kez oluşturulur
 class PomodoroApplication : Application() {
+    // Bildirim ve kısa mesajlar da seçili dilde görünür
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(AppLanguage.wrap(base))
+    }
+
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     val settingsRepository by lazy { SettingsRepository(this) }
@@ -52,7 +60,7 @@ class PomodoroApplication : Application() {
             }
             sounds.play(if (phase == Phase.FOCUS) Sfx.FOCUS_DONE else Sfx.BREAK_DONE)
             // Uygulama açık değilse faz bitişi bildirimle haber verilir
-            if (visibleActivities == 0) TimerNotifications.notifyFinished(this, phase)
+            if (visibleActivities == 0 && settings.value.notifications) TimerNotifications.notifyFinished(this, phase)
         })
     }
 
@@ -73,11 +81,11 @@ class PomodoroApplication : Application() {
         registerActivityLifecycleCallbacks(visibility)
         sounds
         TimerNotifications.createChannels(this)
-        // Sayaç çalışmaya başlayınca arka plan servisi ve bildirimi açılır
+        // Sayaç çalışmaya başlayınca arka plan servisi ve bildirimi açılır, bildirimler kapalıysa açılmaz
         appScope.launch {
-            timer.state.map { it.status == TimerStatus.RUNNING }.distinctUntilChanged().collect { running ->
-                if (running) runCatching { TimerService.start(this@PomodoroApplication) }
-            }
+            combine(timer.state.map { it.status == TimerStatus.RUNNING }, settings.map { it.notifications }) { running, on -> running && on }
+                .distinctUntilChanged()
+                .collect { start -> if (start) runCatching { TimerService.start(this@PomodoroApplication) } }
         }
         // Kayıtlı süreler değiştikçe sayaca iletilir
         appScope.launch {

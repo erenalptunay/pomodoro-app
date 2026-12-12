@@ -13,16 +13,17 @@ data class AppSettings(
     val longBreakInterval: Int = DEFAULT_INTERVAL,
     val autoStartNext: Boolean = false,
     val soundOn: Boolean = true,
-    val volume: Int = 60,
+    val volume: Int = 50,
     val buttonSounds: Boolean = true,
     val stepSounds: Boolean = true,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val themeColor: Int = 0,
     val accentColor: Int = 0,
     val fontScale: Int = 1,
-    val bigTimer: Boolean = false,
+    val bigTimer: Boolean = true,
     val knifeAnimation: Boolean = true,
     val fastMode: Boolean = false,
+    val notifications: Boolean = true,
 ) {
     // Sayacın kullandığı süre ayarlarını üretir
     fun toTimerConfig() = TimerConfig(
