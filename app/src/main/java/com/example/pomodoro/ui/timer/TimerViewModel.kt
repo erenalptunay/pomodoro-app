@@ -58,6 +58,14 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             state.map { it.phase }.distinctUntilChanged().drop(1).collect { clearCut() }
         }
+        // Görevler ekranında ▶ basılınca süre başlar
+        viewModelScope.launch {
+            app.pendingStart.collect { wanted ->
+                if (!wanted) return@collect
+                app.pendingStart.value = false
+                if (state.value.status != TimerStatus.RUNNING && cutJob?.isActive != true) onStartPause()
+            }
+        }
     }
 
     // Kesim sürerken basılırsa süre başlamaz, değilse çalışıyorsa duraklatır değilse başlatır

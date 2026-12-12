@@ -3,6 +3,8 @@ package com.example.pomodoro
 import android.app.Activity
 import android.app.Application
 import android.os.Bundle
+import android.widget.Toast
+import kotlinx.coroutines.flow.MutableStateFlow
 import com.example.pomodoro.service.TimerNotifications
 import com.example.pomodoro.service.TimerService
 import com.example.pomodoro.timer.TimerStatus
@@ -34,10 +36,20 @@ class PomodoroApplication : Application() {
 
     val sounds by lazy { SoundPlayer(this, settings) }
 
+    // Görevler ekranından seçilen görevi sayaç ekranında başlatma isteği
+    val pendingStart = MutableStateFlow(false)
+    fun requestStart() {
+        pendingStart.value = true
+    }
+
     // Sayaç ekranlar arasında geçerken sıfırlanmasın diye uygulamaya bağlıdır
     val timer by lazy {
         PomodoroTimer(appScope, onFinished = { phase, minutes ->
-            if (phase == Phase.FOCUS) repository.recordFocus(minutes)
+            if (phase == Phase.FOCUS) {
+                repository.recordFocus(minutes)?.let { harvested ->
+                    Toast.makeText(this, getString(R.string.task_auto_harvested, harvested.title), Toast.LENGTH_LONG).show()
+                }
+            }
             sounds.play(if (phase == Phase.FOCUS) Sfx.FOCUS_DONE else Sfx.BREAK_DONE)
             // Uygulama açık değilse faz bitişi bildirimle haber verilir
             if (visibleActivities == 0) TimerNotifications.notifyFinished(this, phase)
